@@ -3,37 +3,19 @@ import SwiftUI
 struct ContentView: View {
     @StateObject private var repository = FlightRepository()
     @State private var showSettings = false
+    @State private var pickerField: PickerField?
+    @State private var selectedFlight: Flight?
 
-  private var dateRange: ClosedRange<Date> {
-        let cal = Calendar.current
-        let today = cal.startOfDay(for: Date())
-        let end = cal.date(byAdding: .day, value: 14, to: today) ?? today
-        return today...end
+    enum PickerField: Identifiable {
+        case origin, destination
+        var id: Self { self }
     }
 
     var body: some View {
         NavigationStack {
-            Group {
-                switch repository.state {
-                case .idle, .loading:
-                    if case .loading = repository.state {
-                        ProgressView("Uçuşlar yükleniyor…")
-                    } else {
-                        ContentUnavailableView(
-                            "Hoş geldiniz",
-                            systemImage: "airplane",
-                            description: Text("Yenilemek için aşağı çekin.")
-                        )
-                    }
-                case let .loaded(flights):
-                    List(flights) { flight in
-                        FlightRowView(flight: flight)
-                    }
-                case let .empty(reason):
-                    emptyView(title: "Veri yok", reason: reason)
-                case let .failed(message):
-                    emptyView(title: "Veri yok", reason: message)
-                }
+            VStack(spacing: 0) {
+                searchHeader
+                resultsBody
             }
             .navigationTitle("Uçaklara Bak")
             .toolbar {
@@ -46,48 +28,164 @@ struct ContentView: View {
                     .accessibilityLabel("Ayarlar")
                 }
             }
-            .refreshable {
-                await repository.refresh()
+            .refreshable { await repository.refresh() }
+            .task(id: refreshToken) { await repository.refresh() }
+            .sheet(isPresented: $showSettings) { SettingsView() }
+            .sheet(item: $pickerField) { field in
+                switch field {
+                case .origin:
+                    AirportPickerView(selectedIATA: $repository.criteria.originIATA)
+                case .destination:
+                    AirportPickerView(selectedIATA: $repository.criteria.destinationIATA)
+                }
             }
-            .task(id: repository.selectedDateISO) {
-                await repository.refresh()
-            }
-            .sheet(isPresented: $showSettings) {
-                SettingsView()
+            .navigationDestination(item: $selectedFlight) { flight in
+                FlightDetailView(flight: flight)
             }
         }
-        .safeAreaInset(edge: .top) {
-            headerBanner
-        }
+        .onAppear { AirportCatalog.loadIfNeeded() }
     }
 
-    private var headerBanner: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(RouteConfig.routeTitle)
-                .font(.subheadline.weight(.semibold))
+    private var refreshToken: String {
+        let c = repository.criteria
+        let ret = c.tripMode == .roundTrip ? dateOnly.string(from: c.returnDate) : ""
+        return "\(c.originIATA)-\(c.destinationIATA)-\(c.tripMode.rawValue)-\(dateOnly.string(from: c.outboundDate))-\(ret)"
+    }
+
+    private let dateOnly: DateFormatter = {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
+    private var searchHeader: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                airportButton(iata: repository.criteria.originIATA, label: "Nereden") {
+                    pickerField = .origin
+                }
+                Button {
+                    repository.swapAirports()
+                    Task { await repository.refresh() }
+                } label: {
+                    Image(systemName: "arrow.left.arrow.right.circle.fill")
+                        .font(.title2)
+                        .symbolRenderingMode(.hierarchical)
+                }
+                .accessibilityLabel("Kalkış ve varışı değiştir")
+                airportButton(iata: repository.criteria.destinationIATA, label: "Nereye") {
+                    pickerField = .destination
+                }
+            }
+
+            Picker("Seyahat", selection: $repository.criteria.tripMode) {
+                ForEach(TripMode.allCases, id: \.self) { mode in
+                    Text(mode.label).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+
             DatePicker(
-                "Tarih",
-                selection: $repository.selectedDate,
-                in: dateRange,
+                "Gidiş tarihi",
+                selection: $repository.criteria.outboundDate,
+                in: repository.dateRange,
                 displayedComponents: .date
             )
             .environment(\.locale, Locale(identifier: "tr_TR"))
-            .datePickerStyle(.compact)
-            .accessibilityLabel("Uçuş tarihi")
-            if Calendar.current.isDate(repository.selectedDate, inSameDayAs: FlightRepository.defaultTripDate) {
-                Text("Varsayılan: yarın — \(repository.selectedDateDisplay)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            } else {
-                Text(repository.selectedDateDisplay)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+
+            if repository.criteria.tripMode == .roundTrip {
+                DatePicker(
+                    "Dönüş tarihi",
+                    selection: $repository.criteria.returnDate,
+                    in: repository.criteria.outboundDate...repository.dateRange.upperBound,
+                    displayedComponents: .date
+                )
+                .environment(\.locale, Locale(identifier: "tr_TR"))
+            }
+
+            if case let .loaded(trip) = repository.state, repository.criteria.tripMode == .roundTrip {
+                Picker("Sekme", selection: $repository.resultsTab) {
+                    Text("Gidiş (\(trip.outbound.count))").tag(FlightRepository.ResultsTab.outbound)
+                    Text("Dönüş (\(trip.inbound.count))").tag(FlightRepository.ResultsTab.inbound)
+                }
+                .pickerStyle(.segmented)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal)
-        .padding(.vertical, 8)
+        .padding()
         .background(.bar)
+    }
+
+    @ViewBuilder
+    private var resultsBody: some View {
+        switch repository.state {
+        case .idle, .loading:
+            Spacer()
+            if case .loading = repository.state {
+                ProgressView("Uçuşlar yükleniyor…")
+            } else {
+                ContentUnavailableView(
+                    "Hoş geldiniz",
+                    systemImage: "airplane.departure",
+                    description: Text("Aşağı çekerek aramayı başlatın.")
+                )
+            }
+            Spacer()
+        case let .loaded(trip):
+            let flights = currentFlights(from: trip)
+            if flights.isEmpty {
+                emptyView(
+                    title: "Veri yok",
+                    reason: repository.criteria.tripMode == .roundTrip
+                        ? (repository.resultsTab == .outbound
+                            ? "Gidiş tarihinde uçuş bulunamadı."
+                            : "Dönüş tarihinde uçuş bulunamadı.")
+                        : "Bu tarihte uçuş bulunamadı."
+                )
+            } else {
+                List(flights) { flight in
+                    Button {
+                        selectedFlight = flight
+                    } label: {
+                        FlightCardView(flight: flight)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .listStyle(.insetGrouped)
+            }
+        case let .empty(reason):
+            emptyView(title: "Veri yok", reason: reason)
+        case let .failed(message):
+            emptyView(title: "Hata", reason: message)
+        }
+    }
+
+    private func currentFlights(from trip: TripFlights) -> [Flight] {
+        if repository.criteria.tripMode == .oneWay {
+            return trip.outbound
+        }
+        return repository.resultsTab == .outbound ? trip.outbound : trip.inbound
+    }
+
+    private func airportButton(iata: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(label)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                if let ap = AirportCatalog.airport(for: iata) {
+                    Text(ap.displayTitle)
+                        .font(.subheadline.weight(.semibold))
+                        .multilineTextAlignment(.leading)
+                } else {
+                    Text(iata)
+                        .font(.title2.bold().monospaced())
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
     }
 
     @ViewBuilder

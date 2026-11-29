@@ -1,30 +1,37 @@
 # Uçaklara Bak
 
-Windows’ta Mac olmadan derilen, GitHub Actions üzerinde imzasız (unsigned) IPA üreten küçük bir SwiftUI deneme uygulaması. **Ankara Esenboğa (ESB)** ile **Stuttgart (STR)** arasındaki uçuşları, seçilen güne göre listeler (varsayılan: **cihaz tarihine göre yarın**).
+Windows’ta Mac olmadan derilen, GitHub Actions üzerinde imzasız (IPA) üreten SwiftUI uygulaması. **Kalkış / varış havalimanı** seçin (çevrimdışı liste), **tek yön** veya **gidiş-dönüş** arayın; varsayılan rota **ESB → STR**, gidiş tarihi **yarın**, dönüş **+7 gün**. Son arama cihazda saklanır.
+
+## Özellikler
+
+- Havalimanı arama (IATA, şehir, ad) — `Resources/airports.json`, internet gerektirmez
+- Gidiş ve dönüş için ayrı tarih seçimi; sonuçlar **Gidiş / Dönüş** sekmelerinde
+- Uçuş kartları: havayolu rozeti, saatler (yerel), süre, terminal / kapı / durum; karta dokununca detay
+- Karanlık mod, aşağı çekerek yenileme, Türkçe boş / yükleme / hata mesajları
 
 ## Veri kaynağı
 
 | Kaynak | Anahtar | Kapsam |
 | --- | --- | --- |
-| [Asemanjoo](https://asemanjoo.ir/en/data/api) | Gerekmez | ESB/STR havalimanı panoları (`kind=dep` / `arr`, ~48 saat ileri program); ücretsiz, kart yok |
-| [AeroDataBox](https://rapidapi.com/aedbx-aedbx/api/aerodatabox) (RapidAPI) | Ücretsiz Basic — uygulama içinde | Uzun vadeli tarife; isteğe bağlı |
+| [Asemanjoo](https://asemanjoo.ir/en/data/api) | Gerekmez | Havalimanı panoları (`kind=dep` / `arr`, yaklaşık 48 saat); ücretsiz |
+| [AeroDataBox](https://rapidapi.com/aedbx-aedbx/api/aerodatabox) (RapidAPI) | Ücretsiz Basic — uygulama içi | Uzun vadeli tarife; yedek |
 
-**Varsayılan:** Asemanjoo (anahtarsız). ESB→STR uçuşları için ESB kalkış ve STR varış panoları birlikte okunur.
+**Varsayılan:** Asemanjoo (anahtarsız). Liste desteklenen rotalar ve yakın tarihler için en iyidir.
 
-**İsteğe bağlı:** Ayarlar → RapidAPI anahtarı (Keychain’de saklanır; repoya gitmez).
+**İsteğe bağlı:** Ayarlar → RapidAPI anahtarı (Keychain; repoda yok).
 
 ## Sideloadly ile Windows / Surface (5 adım)
 
-1. GitHub’da **Actions** sekmesinden son yeşil iş akışına girin; **UcaklaraBak-unsigned-ipa** yapıtını indirin, ZIP’i açın, içindeki `UcaklaraBak.ipa` dosyasını bir klasöre koyun.
-2. [Sideloadly](https://sideloadly.io/) kurun. Apple’ın sitesinden **iTunes** ve **iCloud for Windows**’un klasik (Microsoft Store olmayan) sürümlerini yükleyin.
-3. iPhone’u USB ile bağlayın; cihazda **Bu bilgisayara güven** deyin.
-4. IPA dosyasını Sideloadly’e sürükleyin; ücretsiz Apple ID ile imzalayıp yükleyin.
-5. **Geliştirici Modu**’nu açın ve profiline güvenin. Ücretsiz imza ~**7 gün** geçerlidir; süre dolunca yeniden imzalayın.
+1. GitHub **Actions** → son yeşil iş → **UcaklaraBak-unsigned-ipa** yapıtını indirin; `UcaklaraBak.ipa` dosyasını çıkarın.
+2. [Sideloadly](https://sideloadly.io/) + klasik iTunes / iCloud for Windows.
+3. iPhone USB; **Bu bilgisayara güven**.
+4. IPA’yı Sideloadly ile Apple ID ile yükleyin.
+5. **Geliştirici Modu** ve profile güvenin (~7 gün ücretsiz imza).
 
 ## Geliştirme ve CI
 
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen) → `project.yml`
-- CI: `.github/workflows/ios.yml` — imzasız IPA artefact’ı
+- CI: `.github/workflows/ios.yml` — unsigned IPA artefact
 
 ```bash
 brew install xcodegen
