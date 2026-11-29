@@ -17,7 +17,7 @@ struct SettingsView: View {
                     Text("AeroDataBox (RapidAPI)")
                 } footer: {
                     Text(
-                        "Ücretsiz Basic plan için rapidapi.com hesabı açın, AeroDataBox API’sine abone olun (kart gerekmez), uygulama anahtarınızı buraya yapıştırın. Anahtar yalnızca cihazda Keychain’de saklanır."
+                        "Anahtar yokken uçuşlar Asemanjoo’dan gelir. Uzun vadeli tarife için rapidapi.com’da ücretsiz AeroDataBox aboneliği yapın; anahtarı buraya yapıştırın (yalnızca Keychain)."
                     )
                 }
 

@@ -9,6 +9,12 @@ struct FlightRowView: View {
                 Text(flight.flightNumber)
                     .font(.headline)
                 Spacer()
+                Text(flight.direction == .esbToStr ? "ESB→STR" : "STR→ESB")
+                    .font(.caption2)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(.quaternary.opacity(0.6))
+                    .clipShape(Capsule())
                 if let status = flight.status, !status.isEmpty {
                     Text(status)
                         .font(.caption)

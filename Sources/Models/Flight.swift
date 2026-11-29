@@ -7,14 +7,18 @@ struct Flight: Identifiable, Equatable {
     let departureLocal: String
     let arrivalLocal: String
     let status: String?
+    let direction: RouteDirection
 }
 
-struct FlightQuery {
+enum RouteDirection: String, Equatable {
+    case esbToStr
+    case strToEsb
+}
+
+struct RouteConfig {
     static let originIATA = "ESB"
     static let destinationIATA = "STR"
-    static let localDate = "2026-12-12"
-    static let routeTitle = "Ankara Esenboğa (ESB) → Stuttgart (STR)"
-    static let displayDate = "12 Aralık 2026"
+    static let routeTitle = "Ankara Esenboğa (ESB) ↔ Stuttgart (STR)"
 }
 
 enum FlightLoadState: Equatable {

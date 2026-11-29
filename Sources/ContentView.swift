@@ -4,6 +4,13 @@ struct ContentView: View {
     @StateObject private var repository = FlightRepository()
     @State private var showSettings = false
 
+  private var dateRange: ClosedRange<Date> {
+        let cal = Calendar.current
+        let today = cal.startOfDay(for: Date())
+        let end = cal.date(byAdding: .day, value: 14, to: today) ?? today
+        return today...end
+    }
+
     var body: some View {
         NavigationStack {
             Group {
@@ -42,7 +49,7 @@ struct ContentView: View {
             .refreshable {
                 await repository.refresh()
             }
-            .task {
+            .task(id: repository.selectedDateISO) {
                 await repository.refresh()
             }
             .sheet(isPresented: $showSettings) {
@@ -55,12 +62,27 @@ struct ContentView: View {
     }
 
     private var headerBanner: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(FlightQuery.routeTitle)
+        VStack(alignment: .leading, spacing: 10) {
+            Text(RouteConfig.routeTitle)
                 .font(.subheadline.weight(.semibold))
-            Text(FlightQuery.displayDate)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            DatePicker(
+                "Tarih",
+                selection: $repository.selectedDate,
+                in: dateRange,
+                displayedComponents: .date
+            )
+            .environment(\.locale, Locale(identifier: "tr_TR"))
+            .datePickerStyle(.compact)
+            .accessibilityLabel("Uçuş tarihi")
+            if Calendar.current.isDate(repository.selectedDate, inSameDayAs: FlightRepository.defaultTripDate) {
+                Text("Varsayılan: yarın — \(repository.selectedDateDisplay)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                Text(repository.selectedDateDisplay)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal)

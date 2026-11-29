@@ -10,20 +10,27 @@ struct AeroDataBoxClient {
         self.session = session
     }
 
-    func fetchESBDeparturesToSTR(on date: String) async throws -> [Flight] {
+    func fetchBetweenESBAndSTR(on date: String) async throws -> [Flight] {
         let windows = [
             ("00:00", "11:59"),
             ("12:00", "23:59"),
         ]
-        var all: [AeroFlightRow] = []
+        var esbOut: [AeroFlightRow] = []
+        var strOut: [AeroFlightRow] = []
         for (from, to) in windows {
-            let rows = try await fetchDepartures(code: FlightQuery.originIATA, date: date, from: from, to: to)
-            all.append(contentsOf: rows)
+            esbOut.append(contentsOf: try await fetchDepartures(code: RouteConfig.originIATA, date: date, from: from, to: to))
+            strOut.append(contentsOf: try await fetchDepartures(code: RouteConfig.destinationIATA, date: date, from: from, to: to))
         }
-        let filtered = all.filter { row in
-            row.destinationIATA?.uppercased() == FlightQuery.destinationIATA
+        let toSTR = esbOut
+            .filter { $0.destinationIATA?.uppercased() == RouteConfig.destinationIATA }
+            .map { $0.asFlight(direction: .esbToStr) }
+        let toESB = strOut
+            .filter { $0.destinationIATA?.uppercased() == RouteConfig.originIATA }
+            .map { $0.asFlight(direction: .strToEsb) }
+        return (toSTR + toESB).sorted { lhs, rhs in
+            if lhs.direction != rhs.direction { return lhs.direction == .esbToStr }
+            return lhs.departureLocal < rhs.departureLocal
         }
-        return filtered.map { $0.asFlight() }.sorted { $0.departureLocal < $1.departureLocal }
     }
 
     private func fetchDepartures(code: String, date: String, from: String, to: String) async throws -> [AeroFlightRow] {
@@ -96,19 +103,20 @@ private struct AeroFlightRow: Decodable {
         arrival?.airport?.iata ?? arrival?.airport?.displayCode
     }
 
-    func asFlight() -> Flight {
+    func asFlight(direction: RouteDirection) -> Flight {
         let fn = number ?? "—"
         let airline = airline?.name ?? airline?.iata ?? "—"
         let dep = departure?.scheduledTime?.local?.hm() ?? "—"
         let arr = arrival?.scheduledTime?.local?.hm() ?? "—"
         let st = status?.nilIfEmpty
         return Flight(
-            id: "\(fn)-\(dep)-\(arr)",
+            id: "\(fn)-\(direction.rawValue)-\(dep)-\(arr)",
             flightNumber: fn,
             airlineName: airline,
             departureLocal: dep,
             arrivalLocal: arr,
-            status: st
+            status: st,
+            direction: direction
         )
     }
 }
