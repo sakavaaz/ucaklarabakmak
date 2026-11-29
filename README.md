@@ -2,6 +2,18 @@
 
 Windows’ta Mac olmadan derilen, GitHub Actions üzerinde imzasız (IPA) üreten SwiftUI uygulaması. **Kalkış / varış havalimanı** seçin (çevrimdışı liste), **tek yön** veya **gidiş-dönüş** arayın; varsayılan rota **ESB → STR**, gidiş tarihi **yarın**, dönüş **+7 gün**. Son arama cihazda saklanır.
 
+## Tasarım (HIG)
+
+Uygulama arayüzü **[Apple Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines)** ile uyumludur (sistem renkleri, SF Symbols, `NavigationStack` / `List` / `ContentUnavailableView`, Dynamic Type).
+
+Repoda, yapay zekâ destekli geliştirme için ücretsiz bir rehber paketi vardır:
+
+| Paket | Bağlantı | Lisans |
+| --- | --- | --- |
+| **swifty** — HIG odaklı SwiftUI tasarım / inceleme skill dosyaları | https://github.com/DuncanScu/swifty | [MIT](design/swifty/LICENSE) (kopya: `design/swifty/`) |
+
+*Değerlendirilen ama eklenmeyenler:* `HIGDesign` (tam SPM bileşen kütüphanesi — kapsam dışı), `hig-mcp` (MCP sunucusu — repoya gömülmez). Bunlar yerine yukarıdaki skill + resmi HIG kullanılıyor.
+
 ## Özellikler
 
 - Havalimanı arama (IATA, şehir, ad) — `Resources/airports.json`, internet gerektirmez
