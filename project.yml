@@ -34,11 +34,6 @@ targets:
         DEVELOPMENT_TEAM: ""
         CODE_SIGN_IDENTITY: ""
         ENABLE_PREVIEWS: YES
-    info:
-      properties:
-        CFBundleDisplayName: "Uçaklara Bak"
-        NSAppTransportSecurity:
-          NSAllowsArbitraryLoads: false
 schemes:
   UcaklaraBak:
     build:
