@@ -97,8 +97,8 @@ struct AsemanjooClient {
             let dir: RouteDirection = key.hasSuffix(RouteDirection.esbToStr.rawValue) ? .esbToStr : .strToEsb
             let statusRow = acc.esbDep ?? acc.strArr ?? acc.strDep ?? acc.esbArr ?? acc.fallback
 
-            let dep: String
-            let arr: String
+            var dep: String = "—"
+            var arr: String = "—"
             switch dir {
             case .esbToStr:
                 dep = hm(acc.esbDep?.schedTs, tz: istanbul)
