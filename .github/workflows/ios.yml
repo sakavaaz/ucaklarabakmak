@@ -2,13 +2,13 @@ name: iOS unsigned IPA
 
 on:
   push:
-    branches: [main, "cursor/**"]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
-# Queue time is not billed against timeout-minutes; limit applies after a runner starts.
+# One active macOS job per branch; do not cancel queued jobs when a new commit lands.
 concurrency:
-  group: ios-unsigned-ipa-${{ github.ref }}
+  group: ios-unsigned-ipa-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
