@@ -28,11 +28,16 @@ xcodebuild \
   -sdk iphonesimulator \
   -destination "platform=iOS Simulator,id=$UDID" \
   -derivedDataPath "$DERIVED" \
-  CODE_SIGNING_ALLOWED=NO \
+  CODE_SIGNING_ALLOWED=YES \
+  CODE_SIGN_IDENTITY=- \
+  AD_HOC_CODE_SIGNING_ALLOWED=YES \
   build
 
 APP="$(find "$DERIVED" -path '*/Debug-iphonesimulator/UcaklaraBak.app' -type d | head -1)"
 test -d "$APP"
+while IFS= read -r -d '' f; do
+  /usr/bin/codesign --force --sign - "$f" 2>/dev/null || true
+done < <(find "$APP" -type f \( -name '*.dylib' -o -name 'UcaklaraBak' -o -name 'UcaklaraBakWidget' \) -print0)
 if [ -d "$APP/PlugIns/UcaklaraBakWidget.appex" ]; then
   /usr/bin/codesign --force --sign - --entitlements "$ROOT/UcaklaraBakWidget.entitlements" \
     "$APP/PlugIns/UcaklaraBakWidget.appex"

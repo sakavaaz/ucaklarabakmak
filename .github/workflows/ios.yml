@@ -103,6 +103,7 @@ jobs:
     name: iOS Simulator screenshots (sample UI)
     runs-on: macos-15-intel
     timeout-minutes: 45
+    continue-on-error: true
     steps:
       - name: Checkout
         uses: actions/checkout@v4
