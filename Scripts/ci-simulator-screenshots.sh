@@ -33,6 +33,11 @@ xcodebuild \
 
 APP="$(find "$DERIVED" -path '*/Debug-iphonesimulator/UcaklaraBak.app' -type d | head -1)"
 test -d "$APP"
+if [ -d "$APP/PlugIns/UcaklaraBakWidget.appex" ]; then
+  /usr/bin/codesign --force --sign - --entitlements "$ROOT/UcaklaraBakWidget.entitlements" \
+    "$APP/PlugIns/UcaklaraBakWidget.appex"
+fi
+/usr/bin/codesign --force --sign - --entitlements "$ROOT/UcaklaraBak.entitlements" "$APP"
 xcrun simctl install "$UDID" "$APP"
 BUNDLE_ID="com.sakavaaz.ucaklarabakmak"
 
