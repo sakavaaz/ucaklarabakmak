@@ -22,6 +22,20 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    if let tracked = TrackedFlightStore.load() {
+                        LabeledContent("Rota", value: "\(tracked.originIATA)→\(tracked.destinationIATA)")
+                        LabeledContent("Uçuş", value: tracked.flightNumber)
+                    } else {
+                        Text("Henüz izlenen uçuş yok. Bir uçuş detayından kaydedin.")
+                            .foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text("Widget")
+                } footer: {
+                    Text("Widget, Asemanjoo’dan kendi başına veri çeker. Uzun bas → Widget’ı Düzenle ile kalkış, varış, uçuş no ve tarihi girin.")
+                }
+
+                Section {
                     Link("AeroDataBox – RapidAPI", destination: URL(string: "https://rapidapi.com/aedbx-aedbx/api/aerodatabox")!)
                 }
             }

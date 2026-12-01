@@ -40,7 +40,10 @@ struct ContentView: View {
                 }
             }
             .navigationDestination(item: $selectedFlight) { flight in
-                FlightDetailView(flight: flight)
+                FlightDetailView(
+                    flight: flight,
+                    travelDate: travelDate(for: flight)
+                )
             }
         }
         .onAppear { AirportCatalog.loadIfNeeded() }
@@ -157,6 +160,14 @@ struct ContentView: View {
         case let .failed(message):
             emptyView(title: "Hata", reason: message)
         }
+    }
+
+    private func travelDate(for flight: Flight) -> Date {
+        if repository.criteria.tripMode == .roundTrip,
+           repository.resultsTab == .inbound {
+            return Calendar.current.startOfDay(for: repository.criteria.returnDate)
+        }
+        return Calendar.current.startOfDay(for: repository.criteria.outboundDate)
     }
 
     private func currentFlights(from trip: TripFlights) -> [Flight] {

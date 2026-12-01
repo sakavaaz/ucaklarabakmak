@@ -50,6 +50,17 @@ jobs:
           zip -r UcaklaraBak.ipa Payload
           rm -rf Payload
 
+      - name: Verify WidgetKit extension in IPA
+        run: |
+          set -euo pipefail
+          echo "=== IPA contents (PlugIns) ==="
+          unzip -l UcaklaraBak.ipa | grep -E 'Payload/.*/PlugIns/.*\.appex/' || {
+            echo "No .appex under PlugIns — widget extension missing"
+            unzip -l UcaklaraBak.ipa | tail -30
+            exit 1
+          }
+          test -n "$(unzip -l UcaklaraBak.ipa | grep -E 'UcaklaraBakWidget\.appex/')"
+
       - name: Upload unsigned IPA artifact
         uses: actions/upload-artifact@v4
         with:

@@ -17,6 +17,7 @@ Repoda, yapay zekâ destekli geliştirme için ücretsiz bir rehber paketi vard�
 ## Özellikler
 
 - Havalimanı arama (IATA, şehir, ad) — `Resources/airports.json`, internet gerektirmez
+- **Ana ekran widget’ı** (küçük / orta, Türkçe): rota + uçuş no + durum; veri widget içinde Asemanjoo’dan (App Group yok)
 - Gidiş ve dönüş için ayrı tarih seçimi; sonuçlar **Gidiş / Dönüş** sekmelerinde
 - Uçuş kartları: havayolu rozeti, saatler (yerel), süre, terminal / kapı / durum; karta dokununca detay
 - Karanlık mod, aşağı çekerek yenileme, Türkçe boş / yükleme / hata mesajları
@@ -39,6 +40,12 @@ Repoda, yapay zekâ destekli geliştirme için ücretsiz bir rehber paketi vard�
 3. iPhone USB; **Bu bilgisayara güven**.
 4. IPA’yı Sideloadly ile Apple ID ile yükleyin.
 5. **Geliştirici Modu** ve profile güvenin (~7 gün ücretsiz imza).
+
+## Sideloadly: widget ve Watch
+
+Ücretsiz Apple ID ile widget’lı IPA için fizibilite tablosu ve kurulum uyarıları: [`docs/SIDELOAD_FEASIBILITY.md`](docs/SIDELOAD_FEASIBILITY.md).
+
+Kısa özet: widget eklentisi muhtemelen kurulur (ana app + widget = 2 App ID); Sideloadly’de **eklentileri kaldırma** seçeneğini kapatın. App Groups kullanılmaz; widget yapılandırmasını ana ekrandan düzenleyin. Apple Watch Series 6 (max watchOS 26) + Windows Sideloadly ile watch app kurulumu **doğrulanmadı** — çoğu rapor watch bundle’ının strip edildiğini söylüyor.
 
 ## Geliştirme ve CI
 

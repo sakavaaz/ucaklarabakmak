@@ -19,10 +19,16 @@ targets:
       - path: Sources
         excludes:
           - "**/.DS_Store"
+      - path: Shared
+        excludes:
+          - "**/.DS_Store"
     resources:
       - path: Resources
         excludes:
           - "**/.DS_Store"
+    dependencies:
+      - target: UcaklaraBakWidget
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sakavaaz.ucaklarabakmak
@@ -38,11 +44,37 @@ targets:
         DEVELOPMENT_TEAM: ""
         CODE_SIGN_IDENTITY: ""
         ENABLE_PREVIEWS: YES
+  UcaklaraBakWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: WidgetExtension
+        excludes:
+          - "**/.DS_Store"
+      - path: Shared
+        excludes:
+          - "**/.DS_Store"
+    resources:
+      - path: Resources/airports.json
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sakavaaz.ucaklarabakmak.widget
+        PRODUCT_NAME: UcaklaraBakWidget
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: "Uçaklara Bak"
+        INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Manual
+        DEVELOPMENT_TEAM: ""
+        CODE_SIGN_IDENTITY: ""
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
 schemes:
   UcaklaraBak:
     build:
       targets:
         UcaklaraBak: all
+        UcaklaraBakWidget: all
     run:
       config: Debug
     archive:
