@@ -49,6 +49,24 @@ final class FlightRepository: ObservableObject {
         persistCriteria()
     }
 
+    func loadDemoScreenshot() async {
+        criteria.originIATA = "ESB"
+        criteria.destinationIATA = "STR"
+        let trip = DemoScreenshotMode.sampleFlights
+        state = .loaded(trip)
+        lastDataUpdate = Date()
+        weatherByFlightID = [
+            trip.outbound[0].id: FlightWeatherSnapshot(
+                origin: SampleFlightsCatalog.demoWeatherESB,
+                destination: SampleFlightsCatalog.demoWeatherSTR
+            ),
+            trip.outbound[1].id: FlightWeatherSnapshot(
+                origin: SampleFlightsCatalog.demoWeatherESB,
+                destination: SampleFlightsCatalog.demoWeatherSTR
+            ),
+        ]
+    }
+
     func refresh() async {
         state = .loading
         persistCriteria()

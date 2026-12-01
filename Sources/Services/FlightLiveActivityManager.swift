@@ -3,13 +3,18 @@ import Foundation
 
 @MainActor
 enum FlightLiveActivityManager {
-    private static var current: Activity<FlightActivityAttributes>?
+    private static var activities: [String: Activity<FlightActivityAttributes>] = [:]
 
     static var isSupported: Bool {
         ActivityAuthorizationInfo().areActivitiesEnabled
     }
 
+    static func isActive(flightID: String) -> Bool {
+        activities[flightID] != nil
+    }
+
     static func startOrUpdate(
+        flightID: String,
         flight: Flight,
         originWeather: AirportWeather?,
         destWeather: AirportWeather?,
@@ -17,8 +22,8 @@ enum FlightLiveActivityManager {
     ) {
         guard isSupported else { return }
         let state = contentState(flight: flight, originWeather: originWeather, destWeather: destWeather, updatedAt: updatedAt)
-        if let current {
-            Task { await current.update(ActivityContent(state: state, staleDate: nil)) }
+        if let existing = activities[flightID] {
+            Task { await existing.update(ActivityContent(state: state, staleDate: nil)) }
             return
         }
         let attributes = FlightActivityAttributes(
@@ -28,22 +33,27 @@ enum FlightLiveActivityManager {
             destinationIATA: flight.destinationIATA
         )
         do {
-            current = try Activity.request(
+            let activity = try Activity.request(
                 attributes: attributes,
                 content: ActivityContent(state: state, staleDate: nil),
                 pushType: nil
             )
+            activities[flightID] = activity
         } catch {
-            current = nil
+            activities.removeValue(forKey: flightID)
         }
     }
 
-    static func end() {
-        guard let current else { return }
-        Task {
-            await current.end(nil, dismissalPolicy: .immediate)
+    static func end(flightID: String) {
+        guard let activity = activities.removeValue(forKey: flightID) else { return }
+        Task { await activity.end(nil, dismissalPolicy: .immediate) }
+    }
+
+    static func endAll() {
+        for (id, activity) in activities {
+            Task { await activity.end(nil, dismissalPolicy: .immediate) }
+            activities.removeValue(forKey: id)
         }
-        self.current = nil
     }
 
     private static func contentState(

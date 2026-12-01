@@ -22,17 +22,19 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    if let tracked = TrackedFlightStore.load() {
-                        LabeledContent("Rota", value: "\(tracked.originIATA)→\(tracked.destinationIATA)")
-                        LabeledContent("Uçuş", value: tracked.flightNumber)
-                    } else {
-                        Text("Henüz izlenen uçuş yok. Bir uçuş detayından kaydedin.")
+                    let tracks = TrackedFlightStore.loadAll()
+                    if tracks.isEmpty {
+                        Text("Henüz takip yok. Arama veya detaydan yıldızla ekleyin.")
                             .foregroundStyle(.secondary)
+                    } else {
+                        ForEach(tracks) { t in
+                            LabeledContent("\(t.originIATA)→\(t.destinationIATA)", value: t.flightNumber)
+                        }
                     }
                 } header: {
-                    Text("Widget")
+                    Text("Takip & widget")
                 } footer: {
-                    Text("Widget, Asemanjoo’dan kendi başına veri çeker. Uzun bas → Widget’ı Düzenle ile kalkış, varış, uçuş no ve tarihi girin.")
+                    Text("Orta/büyük widget, mümkünse App Group’taki JSON listesinden 2–3 uçuş gösterir; ücretsiz imzada App Group çalışmazsa widget AppIntent yapılandırmasına düşer.")
                 }
 
                 Section {

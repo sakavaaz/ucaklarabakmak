@@ -1,11 +1,18 @@
 import WidgetKit
 import SwiftUI
 
+struct WidgetTrackedRow: Equatable {
+    let flight: Flight
+    let weather: FlightWeatherSnapshot?
+}
+
 struct TrackFlightEntry: TimelineEntry {
     let date: Date
     let configuration: TrackFlightIntent
     let state: WidgetFlightState
     let weather: FlightWeatherSnapshot?
+    /// App Group mirror’dan (en fazla 3); boşsa yalnızca AppIntent.
+    let trackedRows: [WidgetTrackedRow]
 }
 
 enum WidgetFlightState: Equatable {
@@ -21,18 +28,40 @@ struct TrackFlightProvider: AppIntentTimelineProvider {
             date: .now,
             configuration: TrackFlightIntent(),
             state: .flight(sampleFlight),
-            weather: nil
+            weather: nil,
+            trackedRows: []
         )
     }
 
     func snapshot(for configuration: TrackFlightIntent, in context: Context) async -> TrackFlightEntry {
-        TrackFlightEntry(date: .now, configuration: configuration, state: .loading, weather: nil)
+        TrackFlightEntry(date: .now, configuration: configuration, state: .loading, weather: nil, trackedRows: [])
     }
 
     func timeline(for configuration: TrackFlightIntent, in context: Context) async -> Timeline<TrackFlightEntry> {
         let now = Date()
         var state: WidgetFlightState = .loading
         var weather: FlightWeatherSnapshot?
+        var trackedRows: [WidgetTrackedRow] = []
+
+        let mirrored = TrackedFlightStore.readMirroredForWidget().prefix(3)
+        if !mirrored.isEmpty {
+            trackedRows = await loadTrackedRows(Array(mirrored))
+            if let first = trackedRows.first {
+                state = .flight(first.flight)
+                weather = first.weather
+            } else {
+                state = .empty("Takip listesi boş.")
+            }
+            let entry = TrackFlightEntry(
+                date: now,
+                configuration: configuration,
+                state: state,
+                weather: weather,
+                trackedRows: trackedRows
+            )
+            let refresh = Calendar.current.date(byAdding: .minute, value: 45, to: now) ?? now.addingTimeInterval(2700)
+            return Timeline(entries: [entry], policy: .after(refresh))
+        }
 
         let origin = configuration.origin.uppercased()
         let dest = configuration.destination.uppercased()
@@ -62,9 +91,43 @@ struct TrackFlightProvider: AppIntentTimelineProvider {
             state = .error(error.localizedDescription)
         }
 
-        let entry = TrackFlightEntry(date: now, configuration: configuration, state: state, weather: weather)
+        let entry = TrackFlightEntry(
+            date: now,
+            configuration: configuration,
+            state: state,
+            weather: weather,
+            trackedRows: trackedRows
+        )
         let refresh = Calendar.current.date(byAdding: .minute, value: 45, to: now) ?? now.addingTimeInterval(2700)
         return Timeline(entries: [entry], policy: .after(refresh))
+    }
+
+    private func loadTrackedRows(_ tracks: [TrackedFlight]) async -> [WidgetTrackedRow] {
+        let client = AsemanjooClient()
+        let meteo = OpenMeteoClient.shared
+        var rows: [WidgetTrackedRow] = []
+        for track in tracks {
+            do {
+                var flights = try await client.fetch(
+                    origin: track.originIATA,
+                    destination: track.destinationIATA,
+                    on: track.outboundDate
+                )
+                flights = flights.filter { $0.flightNumber.uppercased() == track.flightNumber.uppercased() }
+                guard let flight = flights.first else { continue }
+                var snap: FlightWeatherSnapshot?
+                if let oAP = AirportCatalog.airport(for: flight.originIATA),
+                   let dAP = AirportCatalog.airport(for: flight.destinationIATA) {
+                    async let oW = meteo.snapshot(airport: oAP, scheduledISO: flight.scheduledDepartureISO)
+                    async let dW = meteo.snapshot(airport: dAP, scheduledISO: flight.scheduledArrivalISO)
+                    snap = FlightWeatherSnapshot(origin: await oW, destination: await dW)
+                }
+                rows.append(WidgetTrackedRow(flight: flight, weather: snap))
+            } catch {
+                continue
+            }
+        }
+        return rows
     }
 
     private var sampleFlight: Flight {
@@ -129,7 +192,11 @@ struct TrackFlightWidgetView: View {
                 LastUpdatedLabel(date: entry.date)
             }
         case let .flight(f):
-            flightContent(f)
+            if (family == .systemMedium || family == .systemLarge), entry.trackedRows.count > 1 {
+                multiTrackedContent()
+            } else {
+                flightContent(f)
+            }
         case let .empty(msg):
             VStack(alignment: .leading, spacing: 6) {
                 Image(systemName: "airplane.departure")
@@ -152,6 +219,28 @@ struct TrackFlightWidgetView: View {
                     .foregroundStyle(.secondary)
                 LastUpdatedLabel(date: entry.date)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func multiTrackedContent() -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Takip ettiklerim")
+                .font(.caption.weight(.semibold))
+            ForEach(entry.trackedRows.prefix(family == .systemLarge ? 3 : 2), id: \.flight.id) { row in
+                HStack {
+                    Text(row.flight.flightNumber).font(.caption.monospacedDigit()).bold()
+                    Text("\(row.flight.originIATA)→\(row.flight.destinationIATA)")
+                        .font(.caption2)
+                    Spacer()
+                    Text("\(row.flight.departureLocal)-\(row.flight.arrivalLocal)")
+                        .font(.caption2.monospacedDigit())
+                }
+                if let w = row.weather?.origin {
+                    WeatherCompactView(iata: row.flight.originIATA, weather: w)
+                }
+            }
+            LastUpdatedLabel(date: entry.date)
         }
     }
 

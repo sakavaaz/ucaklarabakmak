@@ -98,3 +98,23 @@ jobs:
           name: UcaklaraBak-unsigned-ipa
           path: UcaklaraBak.ipa
           if-no-files-found: error
+
+  simulator-screenshots:
+    name: iOS Simulator screenshots (sample UI)
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Capture screenshots
+        run: |
+          chmod +x Scripts/ci-simulator-screenshots.sh
+          Scripts/ci-simulator-screenshots.sh
+
+      - name: Upload UI screenshots artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: UcaklaraBak-ui-screenshots
+          path: ci-screenshots/*.png
+          if-no-files-found: error

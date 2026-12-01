@@ -29,6 +29,8 @@ targets:
     dependencies:
       - target: UcaklaraBakWidget
         embed: true
+    entitlements:
+      path: UcaklaraBak.entitlements
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sakavaaz.ucaklarabakmak
@@ -48,6 +50,8 @@ targets:
   UcaklaraBakWidget:
     type: app-extension
     platform: iOS
+    entitlements:
+      path: UcaklaraBakWidget.entitlements
     sources:
       - path: WidgetExtension
         excludes:

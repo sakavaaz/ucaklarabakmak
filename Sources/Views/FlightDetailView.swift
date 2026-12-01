@@ -5,15 +5,24 @@ struct FlightDetailView: View {
     @State private var flight: Flight
     let travelDate: Date
     let lastDataUpdate: Date?
-    @State private var trackedSaved = false
+    @State private var isTracked: Bool
     @State private var weather: FlightWeatherSnapshot?
     @State private var screenUpdatedAt: Date?
     @State private var liveActivityActive = false
+    private let demoWeatherSeed: FlightWeatherSnapshot?
 
-    init(flight: Flight, travelDate: Date, lastDataUpdate: Date?) {
+    init(
+        flight: Flight,
+        travelDate: Date,
+        lastDataUpdate: Date?,
+        demoWeather: FlightWeatherSnapshot? = nil
+    ) {
         _flight = State(initialValue: flight)
         self.travelDate = travelDate
         self.lastDataUpdate = lastDataUpdate
+        self.demoWeatherSeed = demoWeather
+        _isTracked = State(initialValue: TrackedFlightStore.isTracked(flight, travelDate: travelDate))
+        _liveActivityActive = State(initialValue: FlightLiveActivityManager.isActive(flightID: flight.id))
     }
 
     private var originTZ: TimeZone {
@@ -50,6 +59,16 @@ struct FlightDetailView: View {
         .navigationTitle("Uçuş detayı")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    isTracked = TrackedFlightStore.toggle(flight, travelDate: travelDate)
+                    WidgetCenter.shared.reloadTimelines(ofKind: "TrackFlightWidget")
+                } label: {
+                    Image(systemName: isTracked ? "star.fill" : "star")
+                        .foregroundStyle(isTracked ? .yellow : .secondary)
+                }
+                .accessibilityLabel(isTracked ? "Takipten çıkar" : "Takip et")
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     Task { await reloadDetail() }
@@ -59,7 +78,14 @@ struct FlightDetailView: View {
                 .accessibilityLabel("Yenile")
             }
         }
-        .task(id: flight.id) { await loadWeather() }
+        .task(id: flight.id) {
+            if let demoWeatherSeed {
+                weather = demoWeatherSeed
+                screenUpdatedAt = Date()
+            } else {
+                await loadWeather()
+            }
+        }
         .refreshable { await reloadDetail() }
     }
 
@@ -139,6 +165,7 @@ struct FlightDetailView: View {
             if FlightLiveActivityManager.isSupported {
                 Button {
                     FlightLiveActivityManager.startOrUpdate(
+                        flightID: flight.id,
                         flight: flight,
                         originWeather: weather?.origin,
                         destWeather: weather?.destination,
@@ -150,7 +177,7 @@ struct FlightDetailView: View {
                 }
                 if liveActivityActive {
                     Button("Canlı aktivitayı durdur", role: .destructive) {
-                        FlightLiveActivityManager.end()
+                        FlightLiveActivityManager.end(flightID: flight.id)
                         liveActivityActive = false
                     }
                 }
@@ -212,25 +239,9 @@ struct FlightDetailView: View {
 
     private var widgetSection: some View {
         Section {
-            Button {
-                TrackedFlightStore.save(
-                    TrackedFlight(
-                        originIATA: flight.originIATA,
-                        destinationIATA: flight.destinationIATA,
-                        flightNumber: flight.flightNumber,
-                        outboundDate: travelDate
-                    )
-                )
-                WidgetCenter.shared.reloadTimelines(ofKind: "TrackFlightWidget")
-                trackedSaved = true
-            } label: {
-                Label("İzlenen uçuş olarak kaydet", systemImage: "pin.fill")
-            }
-            if trackedSaved {
-                Text("Widget verisini kendisi çeker. Ana ekrandaki widget’ı düzenleyip aynı rotayı ve uçuş numarasını girin (App Group yok).")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            Text("Takip ettiklerim listesine yıldızla eklenir. Orta/büyük widget, App Group mümkünse bu listeyi (en fazla 3) gösterir; aksi halde widget düzenleyicisindeki AppIntent ayarları kullanılır.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
         } header: {
             Text("Widget")
         }
@@ -294,6 +305,7 @@ struct FlightDetailView: View {
         await loadWeather()
         if liveActivityActive {
             FlightLiveActivityManager.startOrUpdate(
+                flightID: flight.id,
                 flight: flight,
                 originWeather: weather?.origin,
                 destWeather: weather?.destination,

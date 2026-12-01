@@ -1,10 +1,12 @@
 import SwiftUI
+import WidgetKit
 
 struct ContentView: View {
     @StateObject private var repository = FlightRepository()
     @State private var showSettings = false
     @State private var pickerField: PickerField?
     @State private var selectedFlight: Flight?
+    @State private var trackRefreshToken = UUID()
 
     enum PickerField: Identifiable {
         case origin, destination
@@ -19,6 +21,13 @@ struct ContentView: View {
             }
             .navigationTitle("Uçaklara Bak")
             .toolbar {
+                if DemoScreenshotMode.isActive {
+                    ToolbarItem(placement: .principal) {
+                        Text("Örnek veri")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         showSettings = true
@@ -28,8 +37,20 @@ struct ContentView: View {
                     .accessibilityLabel("Ayarlar")
                 }
             }
-            .refreshable { await repository.refresh() }
-            .task(id: refreshToken) { await repository.refresh() }
+            .refreshable {
+                if DemoScreenshotMode.isActive {
+                    await repository.loadDemoScreenshot()
+                } else {
+                    await repository.refresh()
+                }
+            }
+            .task(id: refreshToken) {
+                if DemoScreenshotMode.isActive && DemoScreenshotMode.screen == "search" {
+                    await repository.loadDemoScreenshot()
+                } else {
+                    await repository.refresh()
+                }
+            }
             .sheet(isPresented: $showSettings) { SettingsView() }
             .sheet(item: $pickerField) { field in
                 switch field {
@@ -148,15 +169,30 @@ struct ContentView: View {
             } else {
                 List {
                     ForEach(flights) { flight in
-                        Button {
-                            selectedFlight = flight
-                        } label: {
-                            FlightCardView(
-                                flight: flight,
-                                weather: repository.weatherByFlightID[flight.id]
-                            )
+                        HStack(alignment: .top, spacing: 8) {
+                            Button {
+                                selectedFlight = flight
+                            } label: {
+                                FlightCardView(
+                                    flight: flight,
+                                    weather: repository.weatherByFlightID[flight.id]
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            Button {
+                                let day = travelDate(for: flight)
+                                _ = TrackedFlightStore.toggle(flight, travelDate: day)
+                                trackRefreshToken = UUID()
+                                WidgetCenter.shared.reloadTimelines(ofKind: "TrackFlightWidget")
+                            } label: {
+                                Image(systemName: TrackedFlightStore.isTracked(flight, travelDate: travelDate(for: flight)) ? "star.fill" : "star")
+                                    .foregroundStyle(.yellow.opacity(TrackedFlightStore.isTracked(flight, travelDate: travelDate(for: flight)) ? 1 : 0.35))
+                                    .padding(.top, 8)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Takip et")
                         }
-                        .buttonStyle(.plain)
+                        .id("\(flight.id)-\(trackRefreshToken.uuidString)")
                     }
                     Section {
                         LastUpdatedLabel(date: repository.lastDataUpdate)
