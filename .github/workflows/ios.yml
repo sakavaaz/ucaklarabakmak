@@ -2,13 +2,19 @@ name: iOS unsigned IPA
 
 on:
   push:
-    branches: [main]
+    branches: [main, "cursor/**"]
   pull_request:
   workflow_dispatch:
 
+# Queue time is not billed against timeout-minutes; limit applies after a runner starts.
+concurrency:
+  group: ios-unsigned-ipa-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build-ipa:
-    runs-on: macos-latest
+    runs-on: macos-14
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
