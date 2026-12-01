@@ -35,13 +35,9 @@ xcodebuild \
 
 APP="$(find "$DERIVED" -path '*/Debug-iphonesimulator/UcaklaraBak.app' -type d | head -1)"
 test -d "$APP"
-while IFS= read -r -d '' f; do
-  /usr/bin/codesign --force --sign - "$f" 2>/dev/null || true
-done < <(find "$APP" -type f \( -name '*.dylib' -o -name 'UcaklaraBak' -o -name 'UcaklaraBakWidget' \) -print0)
-if [ -d "$APP/PlugIns/UcaklaraBakWidget.appex" ]; then
-  /usr/bin/codesign --force --sign - --entitlements "$ROOT/UcaklaraBakWidget.entitlements" \
-    "$APP/PlugIns/UcaklaraBakWidget.appex"
-fi
+# GHA simulators fail IXErrorDomain "app extension placeholder" when installing
+# an embedded .appex; UI screenshots do not need the widget.
+rm -rf "$APP/PlugIns"
 /usr/bin/codesign --force --sign - --entitlements "$ROOT/UcaklaraBak.entitlements" "$APP"
 xcrun simctl install "$UDID" "$APP"
 BUNDLE_ID="com.sakavaaz.ucaklarabakmak"
