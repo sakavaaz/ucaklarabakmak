@@ -101,7 +101,3 @@ struct TrackedFlightRowView: View {
         .padding(.vertical, 4)
     }
 }
-
-extension TrackedFlightRecord: Identifiable {
-    var id: String { track.id }
-}

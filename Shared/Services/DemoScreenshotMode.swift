@@ -40,6 +40,8 @@ struct TrackedFlightRecord: Identifiable, Equatable {
     let track: TrackedFlight
     let flight: Flight
     let weather: FlightWeatherSnapshot?
+
+    var id: String { track.id }
 }
 
 enum SampleFlightsCatalog {
