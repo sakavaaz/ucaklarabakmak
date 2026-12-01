@@ -22,10 +22,11 @@ jobs:
           date -u
 
   build-ipa:
-    runs-on: macos-14
+    # Intel pool workaround: macos-14/15 arm64 hosted capacity (actions/runner#4833).
+    runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
-      - name: Runner probe (macos-14)
+      - name: Runner probe (macos-15-intel)
         run: |
           echo "=== macOS runner probe ==="
           echo "runner_name=${RUNNER_NAME}"
@@ -38,6 +39,13 @@ jobs:
 
       - name: Install XcodeGen
         run: brew install xcodegen
+
+      - name: Use default Xcode (iOS 17+ / WidgetKit)
+        run: |
+          set -euo pipefail
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+          xcodebuild -version
+          xcodebuild -showsdks | grep -E 'iphoneos|Simulator' | head -6
 
       - name: Generate Xcode project
         run: xcodegen generate
