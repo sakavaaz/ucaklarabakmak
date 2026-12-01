@@ -17,7 +17,7 @@ enum AirportCatalog {
         airports = decoded.sorted { $0.city.localizedCompare($1.city) == .orderedAscending }
     }
 
-    static func airportCount: Int {
+    static var airportCount: Int {
         loadIfNeeded()
         return airports.count
     }
