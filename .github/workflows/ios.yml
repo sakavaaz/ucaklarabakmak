@@ -1,0 +1,136 @@
+name: iOS unsigned IPA
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  # Diagnosis: if this job never gets a runner, the problem is not macOS-specific.
+  runner-canary:
+    name: Runner canary (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Echo + uname
+        run: |
+          echo "=== Actions runner canary (ubuntu-latest) ==="
+          echo "runner_name=${RUNNER_NAME}"
+          echo "runner_os=${RUNNER_OS}"
+          uname -a
+          date -u
+
+  build-ipa:
+    # Intel pool workaround: macos-14/15 arm64 hosted capacity (actions/runner#4833).
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - name: Runner probe (macos-15-intel)
+        run: |
+          echo "=== macOS runner probe ==="
+          echo "runner_name=${RUNNER_NAME}"
+          echo "runner_os=${RUNNER_OS}"
+          sw_vers || true
+          uname -a
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Use default Xcode (iOS 17+ / WidgetKit)
+        run: |
+          set -euo pipefail
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+          xcodebuild -version
+          xcodebuild -showsdks | grep -E 'iphoneos|Simulator' | head -6
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build for generic iOS device (no code signing)
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project UcaklaraBak.xcodeproj \
+            -scheme UcaklaraBak \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            -derivedDataPath DerivedData \
+            build
+
+      - name: Verify airports.json in app bundle
+        run: |
+          set -euo pipefail
+          APP_PATH="$(find DerivedData -path '*/Release-iphoneos/UcaklaraBak.app' -type d | head -1)"
+          test -d "$APP_PATH"
+          JSON="$APP_PATH/airports.json"
+          test -f "$JSON"
+          COUNT="$(python3 -c "import json; print(len(json.load(open('''$JSON'''))))")"
+          echo "airports.json entries: $COUNT"
+          test "$COUNT" -gt 1000
+
+      - name: Validate widget appex Info.plist (NSExtension)
+        run: |
+          set -euo pipefail
+          APP_PATH="$(find DerivedData -path '*/Release-iphoneos/UcaklaraBak.app' -type d | head -1)"
+          test -d "$APP_PATH"
+          APPEX_PLIST="$APP_PATH/PlugIns/UcaklaraBakWidget.appex/Info.plist"
+          test -f "$APPEX_PLIST"
+          echo "=== UcaklaraBakWidget.appex Info.plist (built product) ==="
+          plutil -p "$APPEX_PLIST"
+          POINT="$(plutil -extract NSExtension.NSExtensionPointIdentifier raw "$APPEX_PLIST")"
+          if [ "$POINT" != "com.apple.widgetkit-extension" ]; then
+            echo "Invalid NSExtension.NSExtensionPointIdentifier: ${POINT:-<missing>}"
+            exit 1
+          fi
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP_PATH="$(find DerivedData -path '*/Release-iphoneos/UcaklaraBak.app' -type d | head -1)"
+          if [ -z "$APP_PATH" ] || [ ! -d "$APP_PATH" ]; then
+            echo "UcaklaraBak.app not found under DerivedData"
+            find DerivedData -name '*.app' -type d || true
+            exit 1
+          fi
+          rm -rf Payload UcaklaraBak.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -r UcaklaraBak.ipa Payload
+          rm -rf Payload
+
+      - name: Verify WidgetKit extension in IPA
+        run: |
+          set -euo pipefail
+          echo "=== IPA contents (PlugIns) ==="
+          unzip -l UcaklaraBak.ipa | grep -E 'Payload/.*/PlugIns/.*\.appex/' || {
+            echo "No .appex under PlugIns — widget extension missing"
+            unzip -l UcaklaraBak.ipa | tail -30
+            exit 1
+          }
+          test -n "$(unzip -l UcaklaraBak.ipa | grep -E 'UcaklaraBakWidget\.appex/')"
+          unzip -q -o UcaklaraBak.ipa "Payload/UcaklaraBak.app/PlugIns/UcaklaraBakWidget.appex/Info.plist" -d ipa-verify
+          APPEX_IPA_PLIST="ipa-verify/Payload/UcaklaraBak.app/PlugIns/UcaklaraBakWidget.appex/Info.plist"
+          echo "=== UcaklaraBakWidget.appex Info.plist (inside IPA) ==="
+          plutil -p "$APPEX_IPA_PLIST"
+          POINT="$(plutil -extract NSExtension.NSExtensionPointIdentifier raw "$APPEX_IPA_PLIST")"
+          test "$POINT" = "com.apple.widgetkit-extension"
+          unzip -q -o UcaklaraBak.ipa "Payload/UcaklaraBak.app/airports.json" -d ipa-verify
+          COUNT="$(python3 -c "import json; print(len(json.load(open('ipa-verify/Payload/UcaklaraBak.app/airports.json'))))")"
+          echo "IPA airports.json entries: $COUNT"
+          test "$COUNT" -gt 1000
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: UcaklaraBak-unsigned-ipa
+          path: UcaklaraBak.ipa
+          if-no-files-found: error
