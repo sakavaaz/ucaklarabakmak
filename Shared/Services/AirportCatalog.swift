@@ -9,8 +9,8 @@ enum AirportCatalog {
               let data = try? Data(contentsOf: url),
               let decoded = try? JSONDecoder().decode([Airport].self, from: data) else {
             airports = [
-                Airport(iata: "ESB", icao: "LTAC", name: "Esenboğa", city: "Ankara", country: "TR", tz: "Europe/Istanbul"),
-                Airport(iata: "STR", icao: "EDDS", name: "Stuttgart", city: "Stuttgart", country: "DE", tz: "Europe/Berlin"),
+                Airport(iata: "ESB", icao: "LTAC", name: "Esenboğa", city: "Ankara", country: "TR", tz: "Europe/Istanbul", lat: 40.1281, lon: 32.9951),
+                Airport(iata: "STR", icao: "EDDS", name: "Stuttgart", city: "Stuttgart", country: "DE", tz: "Europe/Berlin", lat: 48.6899, lon: 9.2219),
             ]
             return
         }

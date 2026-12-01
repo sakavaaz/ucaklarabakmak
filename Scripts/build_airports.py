@@ -52,6 +52,8 @@ def main() -> int:
                     "city": city,
                     "country": row["iso_country"].strip(),
                     "tz": tz,
+                    "lat": round(lat, 4),
+                    "lon": round(lng, 4),
                 }
             )
             seen.add(iata)

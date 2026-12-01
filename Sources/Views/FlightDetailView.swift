@@ -2,11 +2,21 @@ import SwiftUI
 import WidgetKit
 
 struct FlightDetailView: View {
-    let flight: Flight
+    @State private var flight: Flight
     let travelDate: Date
+    let lastDataUpdate: Date?
     @State private var trackedSaved = false
+    @State private var weather: FlightWeatherSnapshot?
+    @State private var screenUpdatedAt: Date?
+    @State private var liveActivityActive = false
 
-  private var originTZ: TimeZone {
+    init(flight: Flight, travelDate: Date, lastDataUpdate: Date?) {
+        _flight = State(initialValue: flight)
+        self.travelDate = travelDate
+        self.lastDataUpdate = lastDataUpdate
+    }
+
+    private var originTZ: TimeZone {
         AirportCatalog.airport(for: flight.originIATA)?.timeZone ?? .current
     }
 
@@ -18,6 +28,7 @@ struct FlightDetailView: View {
         List {
             headerSection
             timelineSection
+            weatherSection
             if hasOperationsSection {
                 operationsSection
             }
@@ -29,11 +40,27 @@ struct FlightDetailView: View {
                     ForEach(shares, id: \.self) { Text($0).font(.body.monospacedDigit()) }
                 }
             }
+            liveActivitySection
             sourceSection
             widgetSection
+            Section {
+                LastUpdatedLabel(date: screenUpdatedAt ?? lastDataUpdate)
+            }
         }
         .navigationTitle("Uçuş detayı")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    Task { await reloadDetail() }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                }
+                .accessibilityLabel("Yenile")
+            }
+        }
+        .task(id: flight.id) { await loadWeather() }
+        .refreshable { await reloadDetail() }
     }
 
     private var headerSection: some View {
@@ -88,6 +115,53 @@ struct FlightDetailView: View {
                 estimatedISO: flight.estimatedArrivalISO,
                 delayMinutes: flight.arrivalDelayMinutes
             )
+        }
+    }
+
+    @ViewBuilder
+    private var weatherSection: some View {
+        if weather?.origin != nil || weather?.destination != nil {
+            Section("Hava (planlanan saatte)") {
+                if let w = weather?.origin {
+                    WeatherRowView(airportIATA: flight.originIATA, label: "Kalkış", weather: w)
+                }
+                if let w = weather?.destination {
+                    WeatherRowView(airportIATA: flight.destinationIATA, label: "Varış", weather: w)
+                }
+                Link("Hava verisi: Open-Meteo.com (CC BY 4.0)", destination: URL(string: "https://open-meteo.com/")!)
+                    .font(.caption2)
+            }
+        }
+    }
+
+    private var liveActivitySection: some View {
+        Section("Canlı Aktivite") {
+            if FlightLiveActivityManager.isSupported {
+                Button {
+                    FlightLiveActivityManager.startOrUpdate(
+                        flight: flight,
+                        originWeather: weather?.origin,
+                        destWeather: weather?.destination,
+                        updatedAt: screenUpdatedAt ?? lastDataUpdate ?? .now
+                    )
+                    liveActivityActive = true
+                } label: {
+                    Label("Kilit ekranı / Dynamic Island", systemImage: "platter.filled.bottom.and.arrow.up.iphone")
+                }
+                if liveActivityActive {
+                    Button("Canlı aktivitayı durdur", role: .destructive) {
+                        FlightLiveActivityManager.end()
+                        liveActivityActive = false
+                    }
+                }
+                Text("Yalnızca uygulama açıkken veya siz yenilediğinizde güncellenir (push/APNs yok).")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("Canlı Aktiviteler bu cihazda kapalı (Ayarlar → Uçaklara Bak).")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 
@@ -190,6 +264,41 @@ struct FlightDetailView: View {
         case "YELLOW": return "Sarı (hafif gecikme)"
         case "RED": return "Kırmızı (gecikme)"
         default: return raw
+        }
+    }
+
+    private func loadWeather() async {
+        guard let oAP = AirportCatalog.airport(for: flight.originIATA),
+              let dAP = AirportCatalog.airport(for: flight.destinationIATA) else { return }
+        let client = OpenMeteoClient.shared
+        async let o = client.snapshot(airport: oAP, scheduledISO: flight.scheduledDepartureISO)
+        async let d = client.snapshot(airport: dAP, scheduledISO: flight.scheduledArrivalISO)
+        weather = FlightWeatherSnapshot(origin: await o, destination: await d)
+        screenUpdatedAt = Date()
+    }
+
+    private func reloadDetail() async {
+        do {
+            let client = AsemanjooClient()
+            let rows = try await client.fetch(
+                origin: flight.originIATA,
+                destination: flight.destinationIATA,
+                on: travelDate
+            )
+            if let match = rows.first(where: { $0.flightNumber == flight.flightNumber }) {
+                flight = match
+            }
+        } catch {
+            // keep existing flight; weather may still refresh
+        }
+        await loadWeather()
+        if liveActivityActive {
+            FlightLiveActivityManager.startOrUpdate(
+                flight: flight,
+                originWeather: weather?.origin,
+                destWeather: weather?.destination,
+                updatedAt: screenUpdatedAt ?? .now
+            )
         }
     }
 }

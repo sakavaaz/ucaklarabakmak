@@ -5,6 +5,8 @@ final class FlightRepository: ObservableObject {
     @Published var criteria: FlightSearchCriteria = SearchPreferencesStore.load()
     @Published var resultsTab: ResultsTab = .outbound
     @Published private(set) var state: FlightLoadState = .idle
+    @Published private(set) var lastDataUpdate: Date?
+    @Published private(set) var weatherByFlightID: [String: FlightWeatherSnapshot] = [:]
 
     enum ResultsTab: String, CaseIterable, Identifiable {
         case outbound
@@ -55,12 +57,14 @@ final class FlightRepository: ObservableObject {
         let dest = criteria.destinationIATA.uppercased()
 
         if origin == dest {
+            lastDataUpdate = Date()
             state = .empty(reason: "Kalkış ve varış aynı olamaz.")
             return
         }
 
         guard AirportCatalog.airport(for: origin) != nil,
               AirportCatalog.airport(for: dest) != nil else {
+            lastDataUpdate = Date()
             state = .empty(reason: "Seçilen havalimanı listede yok. Başka bir kod deneyin.")
             return
         }
@@ -76,7 +80,9 @@ final class FlightRepository: ObservableObject {
             }
 
             let trip = TripFlights(outbound: outbound, inbound: inbound)
+            lastDataUpdate = Date()
             if trip.outbound.isEmpty && trip.inbound.isEmpty {
+                weatherByFlightID = [:]
                 state = .empty(reason: noDataMessage(origin: origin, destination: dest))
             } else {
                 state = .loaded(trip)
@@ -85,10 +91,38 @@ final class FlightRepository: ObservableObject {
                 } else {
                     resultsTab = .outbound
                 }
+                let visible = trip.outbound + trip.inbound
+                await prefetchWeather(for: visible)
             }
         } catch {
+            lastDataUpdate = Date()
             state = .failed(message: error.localizedDescription)
         }
+    }
+
+    private func prefetchWeather(for flights: [Flight]) async {
+        var map: [String: FlightWeatherSnapshot] = [:]
+        let client = OpenMeteoClient.shared
+        await withTaskGroup(of: (String, FlightWeatherSnapshot?).self) { group in
+            for flight in flights.prefix(30) {
+                group.addTask {
+                    guard let oAP = AirportCatalog.airport(for: flight.originIATA),
+                          let dAP = AirportCatalog.airport(for: flight.destinationIATA) else {
+                        return (flight.id, nil)
+                    }
+                    async let oW = client.snapshot(airport: oAP, scheduledISO: flight.scheduledDepartureISO)
+                    async let dW = client.snapshot(airport: dAP, scheduledISO: flight.scheduledArrivalISO)
+                    let snap = FlightWeatherSnapshot(origin: await oW, destination: await dW)
+                    return (flight.id, snap)
+                }
+            }
+            for await pair in group {
+                if let snap = pair.1 {
+                    map[pair.0] = snap
+                }
+            }
+        }
+        weatherByFlightID = map
     }
 
     private func loadLeg(origin: String, destination: String, day: Date) async throws -> [Flight] {

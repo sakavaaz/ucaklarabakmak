@@ -5,6 +5,7 @@ struct TrackFlightEntry: TimelineEntry {
     let date: Date
     let configuration: TrackFlightIntent
     let state: WidgetFlightState
+    let weather: FlightWeatherSnapshot?
 }
 
 enum WidgetFlightState: Equatable {
@@ -19,17 +20,19 @@ struct TrackFlightProvider: AppIntentTimelineProvider {
         TrackFlightEntry(
             date: .now,
             configuration: TrackFlightIntent(),
-            state: .flight(sampleFlight)
+            state: .flight(sampleFlight),
+            weather: nil
         )
     }
 
     func snapshot(for configuration: TrackFlightIntent, in context: Context) async -> TrackFlightEntry {
-        TrackFlightEntry(date: .now, configuration: configuration, state: .loading)
+        TrackFlightEntry(date: .now, configuration: configuration, state: .loading, weather: nil)
     }
 
     func timeline(for configuration: TrackFlightIntent, in context: Context) async -> Timeline<TrackFlightEntry> {
         let now = Date()
         var state: WidgetFlightState = .loading
+        var weather: FlightWeatherSnapshot?
 
         let origin = configuration.origin.uppercased()
         let dest = configuration.destination.uppercased()
@@ -43,6 +46,13 @@ struct TrackFlightProvider: AppIntentTimelineProvider {
             }
             if let first = flights.first {
                 state = .flight(first)
+                if let oAP = AirportCatalog.airport(for: first.originIATA),
+                   let dAP = AirportCatalog.airport(for: first.destinationIATA) {
+                    let meteo = OpenMeteoClient.shared
+                    async let oW = meteo.snapshot(airport: oAP, scheduledISO: first.scheduledDepartureISO)
+                    async let dW = meteo.snapshot(airport: dAP, scheduledISO: first.scheduledArrivalISO)
+                    weather = FlightWeatherSnapshot(origin: await oW, destination: await dW)
+                }
             } else if configuration.normalizedFlightNumber() != nil {
                 state = .empty("\(configuration.normalizedFlightNumber()!) bu tarihte bulunamadı.")
             } else {
@@ -52,7 +62,7 @@ struct TrackFlightProvider: AppIntentTimelineProvider {
             state = .error(error.localizedDescription)
         }
 
-        let entry = TrackFlightEntry(date: now, configuration: configuration, state: state)
+        let entry = TrackFlightEntry(date: now, configuration: configuration, state: state, weather: weather)
         let refresh = Calendar.current.date(byAdding: .minute, value: 45, to: now) ?? now.addingTimeInterval(2700)
         return Timeline(entries: [entry], policy: .after(refresh))
     }
@@ -102,7 +112,7 @@ struct TrackFlightWidget: Widget {
         }
         .configurationDisplayName("Uçuş durumu")
         .description("Seçtiğiniz uçuşu Asemanjoo üzerinden gösterir (anahtar gerekmez).")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 
@@ -116,6 +126,7 @@ struct TrackFlightWidgetView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Label("Yükleniyor…", systemImage: "airplane")
                     .font(.headline)
+                LastUpdatedLabel(date: entry.date)
             }
         case let .flight(f):
             flightContent(f)
@@ -128,6 +139,7 @@ struct TrackFlightWidgetView: View {
                 Text(msg)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                LastUpdatedLabel(date: entry.date)
             }
         case let .error(msg):
             VStack(alignment: .leading, spacing: 6) {
@@ -138,6 +150,7 @@ struct TrackFlightWidgetView: View {
                 Text(msg)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+                LastUpdatedLabel(date: entry.date)
             }
         }
     }
@@ -170,7 +183,7 @@ struct TrackFlightWidgetView: View {
                 timeBlock(code: f.destinationIATA, time: f.arrivalLocal)
             }
 
-            if family == .systemMedium {
+            if family == .systemMedium || family == .systemLarge {
                 HStack(spacing: 10) {
                     if let term = f.departureTerminal {
                         Label("T\(term)", systemImage: "building.2")
@@ -193,9 +206,53 @@ struct TrackFlightWidgetView: View {
                     .foregroundStyle(.secondary)
             }
 
-            Text("Asemanjoo · yerel saat")
-                .font(.system(size: 9))
-                .foregroundStyle(.tertiary)
+            if let w = entry.weather, family != .systemSmall {
+                HStack(spacing: 12) {
+                    if let o = w.origin {
+                        WeatherCompactView(iata: f.originIATA, weather: o)
+                    }
+                    if let d = w.destination {
+                        WeatherCompactView(iata: f.destinationIATA, weather: d)
+                    }
+                }
+            }
+
+            if family == .systemLarge {
+                if let w = entry.weather {
+                    VStack(alignment: .leading, spacing: 4) {
+                        if let o = w.origin {
+                            weatherLine(label: "Kalkış", iata: f.originIATA, w: o)
+                        }
+                        if let d = w.destination {
+                            weatherLine(label: "Varış", iata: f.destinationIATA, w: d)
+                        }
+                    }
+                    .font(.caption)
+                }
+                if let stage = f.flightStage {
+                    Text("Aşama: \(stage)")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            HStack {
+                Text("Asemanjoo · yerel saat")
+                    .font(.system(size: 9))
+                    .foregroundStyle(.tertiary)
+                Spacer()
+                LastUpdatedLabel(date: entry.date)
+            }
+        }
+    }
+
+    private func weatherLine(label: String, iata: String, w: AirportWeather) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: WeatherPresentation.symbolName(for: w.weatherCode))
+            Text("\(label) \(iata): \(Int(w.temperatureC.rounded()))°C, rüzgâr \(Int(w.windKmh.rounded())) km/s")
+            if w.precipitationMm > 0.05 {
+                Text("yağış \(String(format: "%.1f", w.precipitationMm)) mm")
+            }
         }
     }
 

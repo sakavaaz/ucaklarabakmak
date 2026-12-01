@@ -2,6 +2,7 @@ import SwiftUI
 
 struct FlightCardView: View {
     let flight: Flight
+    var weather: FlightWeatherSnapshot?
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
@@ -57,6 +58,17 @@ struct FlightCardView: View {
                         StatusChip(text: st)
                     }
                     Spacer()
+                }
+
+                if let weather {
+                    HStack(spacing: 10) {
+                        if let o = weather.origin {
+                            WeatherCompactView(iata: flight.originIATA, weather: o)
+                        }
+                        if let d = weather.destination {
+                            WeatherCompactView(iata: flight.destinationIATA, weather: d)
+                        }
+                    }
                 }
             }
         }

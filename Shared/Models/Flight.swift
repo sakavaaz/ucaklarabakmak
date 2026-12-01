@@ -7,6 +7,8 @@ struct Airport: Identifiable, Codable, Equatable, Hashable {
     let city: String
     let country: String
     let tz: String
+    let lat: Double
+    let lon: Double
 
     var id: String { iata }
 

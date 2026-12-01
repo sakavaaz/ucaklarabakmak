@@ -11,6 +11,8 @@ Cihaz hedefi: **iPhone 15 Pro**, **Apple Watch Series 6**. Kurulum: Actions’ta
 | **iOS 26+ Sideloadly widget** | **Riskli / raporlu sorun** (zsign); iPhone 15 Pro tipik iOS 18–26 | [Apollo-Reborn #406 yorumu](https://github.com/Apollo-Reborn/Apollo-Reborn/pull/406) (zhlynn/zsign #396) |
 | **App Groups (ücretsiz Personal Team)** | **Apple’da mümkün**; Sideloadly’de profil/entitlement bazen güvenilmez — **bu repoda kullanılmıyor** | [Borel — yetenekler](https://borel.one/guides/free-apple-id-vs-developer-program); [Expo — App Groups free team](https://expo.dev/blog/apple-developer-program-explained-free-vs-paid) |
 | **Widget veri paylaşımı** | **App Group yok**: widget **Asemanjoo**’yu kendi çeker; yapılandırma **AppIntent** (widget düzenle) | Bu proje |
+| **Live Activities (yerel başlat/güncelle)** | **Muhtemelen evet** (ücretsiz hesap) — `pushType: nil`; uygulama açıkken `Activity.update` | [Loop #2532](https://github.com/LoopKit/Loop/issues/2532) (`pushType: .token` Personal Team’de başarısız; `nil` ile çalışır); [Apple ActivityKit push doc](https://developer.apple.com/documentation/activitykit/starting-and-updating-live-activities-with-activitykit-push-notifications) |
+| **Live Activities push ile güncelleme** | **Hayır (ücretsiz hesap)** — APNs / Push Notifications ücretli üyelik | [Apple capabilities](https://developer.apple.com/help/account/reference/supported-capabilities-ios/) (Push notifications yalnızca ADP); [Expo free vs paid](https://expo.dev/blog/apple-developer-program-explained-free-vs-paid) |
 | **Series 6 max watchOS** | **watchOS 26.x** (27 desteklenmez) | [EveryMac Series 6](https://everymac.com/systems/apple/apple-watch/specs/apple-watch-series-6-aluminum-gps-40mm-a2291.html); [Osnivo](https://osnivo.com/devices/apple-watch-series-6) |
 | **watchOS uygulamasını Sideloadly (Windows, ücretsiz ID)** | **Belirsiz / çoğu rapor: hayır veya strip** — **henüz build edilmedi** | [HermesEnabler #43](https://github.com/pookjw/HermesEnabler/issues/43) (0.72: “Watch apps will be stripped”); [onejailbreak — 0.70.1 WatchKit kept](https://onejailbreak.com/blog/sideloadly-0-70-1-rewrites-ipa-signing-from-scratch/) (eski sürüm davranışı); [HermesEnabler README](https://github.com/pookjw/HermesEnabler/blob/main/README.md) (Xcode yolu önerilir) |
 
@@ -22,6 +24,13 @@ Cihaz hedefi: **iPhone 15 Pro**, **Apple Watch Series 6**. Kurulum: Actions’ta
 4. **App ID bütçesi**: bu IPA **2 slot** (ana uygulama + `*.widget`) — 10/7 gün içinde kalır ([Apple](https://developer.apple.com/help/account/basics/about-your-developer-account/)).
 5. **Geliştirici Modu** açık (iOS 16+) ([FAQ](https://sideloadly.io/faq.html)).
 6. Widget’ı ekledikten sonra: uzun bas → **Widget’ı Düzenle** → ESB/STR, uçuş no, tarih (uygulama App Group kullanmıyor).
+
+## Live Activity (bu sürüm)
+
+- Uygulama **ActivityKit** ile canlı aktiviteyi **cihaz üzerinden** başlatır ve günceller (`pushType: nil`). Arka planda sunucudan push **kullanılmaz**.
+- **Ücretsiz Apple ID (Personal Team):** Topluluk raporları, `pushType: .token` isteyen çağrıların `aps-environment` olmadığı için düştüğünü; **`pushType: nil`** ile yerel başlatmanın çalıştığını gösteriyor ([Loop #2532](https://github.com/LoopKit/Loop/issues/2532)). Bu repoda token istenmez.
+- **Sideloadly ile doğrulanmadı:** Canlı aktivite UI’si widget eklentisinde (`FlightLiveActivityWidget`); Sideloadly’nin `.appex` + extension imzasını kabul etmesi widget ile aynı risk sınıfında. Kilit ekranı / Dynamic Island davranışı cihazda test edilmelidir.
+- **APNs ile uzaktan güncelleme** ücretli [Apple Developer Program](https://developer.apple.com/programs/whats-included/) ve Push Notifications yeteneği gerektirir ([ActivityKit push](https://developer.apple.com/documentation/activitykit/starting-and-updating-live-activities-with-activitykit-push-notifications)).
 
 ## Watch (Faz 2 — sadece fizibilite)
 

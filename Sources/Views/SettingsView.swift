@@ -37,6 +37,11 @@ struct SettingsView: View {
 
                 Section {
                     Link("AeroDataBox – RapidAPI", destination: URL(string: "https://rapidapi.com/aedbx-aedbx/api/aerodatabox")!)
+                    Link("Hava: Open-Meteo.com (CC BY 4.0)", destination: URL(string: "https://open-meteo.com/en/license")!)
+                } header: {
+                    Text("Veri atıfları")
+                } footer: {
+                    Text("Open-Meteo hava tahminleri Attribution 4.0 (CC BY 4.0) ile sunulur; uygun atıf verilir.")
                 }
             }
             .navigationTitle("Ayarlar")

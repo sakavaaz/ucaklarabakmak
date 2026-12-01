@@ -17,7 +17,9 @@ Repoda, yapay zekâ destekli geliştirme için ücretsiz bir rehber paketi vard�
 ## Özellikler
 
 - Havalimanı arama (IATA, şehir, ad, ülke; Türkçe diakritiksiz arama) — `Resources/airports.json` (~4000 IATA, çevrimdışı)
-- **Ana ekran widget’ı** (küçük / orta, Türkçe): rota + uçuş no + durum; veri widget içinde Asemanjoo’dan (App Group yok)
+- **Ana ekran widget’ı** (küçük / orta / büyük, Türkçe): rota + durum + hava (büyük); veri widget içinde Asemanjoo + Open-Meteo
+- **Canlı Aktivite** (yerel güncelleme): uçuş detayından başlatılır; push/APNs yok
+- **Son güncelleme** etiketi (HH:mm) liste, detay ve widget’ta
 - Gidiş ve dönüş için ayrı tarih seçimi; sonuçlar **Gidiş / Dönüş** sekmelerinde
 - Uçuş kartları: havayolu rozeti, saatler (yerel), süre, terminal / kapı / durum; karta dokununca detay
 - Karanlık mod, aşağı çekerek yenileme, Türkçe boş / yükleme / hata mesajları
@@ -28,6 +30,7 @@ Repoda, yapay zekâ destekli geliştirme için ücretsiz bir rehber paketi vard�
 | --- | --- | --- |
 | [Asemanjoo](https://asemanjoo.ir/en/data/api) | Gerekmez | Havalimanı panoları (`kind=dep` / `arr`, yaklaşık 48 saat); ücretsiz |
 | [AeroDataBox](https://rapidapi.com/aedbx-aedbx/api/aerodatabox) (RapidAPI) | Ücretsiz Basic — uygulama içi | Uzun vadeli tarife; yedek |
+| [Open-Meteo](https://open-meteo.com/) | Gerekmez | Havalimanı koordinatında saatlik hava; [CC BY 4.0](https://open-meteo.com/en/license) |
 
 **Varsayılan:** Asemanjoo (anahtarsız). Liste desteklenen rotalar ve yakın tarihler için en iyidir.
 

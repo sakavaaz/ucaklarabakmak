@@ -42,7 +42,8 @@ struct ContentView: View {
             .navigationDestination(item: $selectedFlight) { flight in
                 FlightDetailView(
                     flight: flight,
-                    travelDate: travelDate(for: flight)
+                    travelDate: travelDate(for: flight),
+                    lastDataUpdate: repository.lastDataUpdate
                 )
             }
         }
@@ -145,20 +146,36 @@ struct ContentView: View {
                         : "Bu tarihte uçuş bulunamadı."
                 )
             } else {
-                List(flights) { flight in
-                    Button {
-                        selectedFlight = flight
-                    } label: {
-                        FlightCardView(flight: flight)
+                List {
+                    ForEach(flights) { flight in
+                        Button {
+                            selectedFlight = flight
+                        } label: {
+                            FlightCardView(
+                                flight: flight,
+                                weather: repository.weatherByFlightID[flight.id]
+                            )
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
+                    Section {
+                        LastUpdatedLabel(date: repository.lastDataUpdate)
+                    }
                 }
                 .listStyle(.insetGrouped)
             }
         case let .empty(reason):
-            emptyView(title: "Veri yok", reason: reason)
+            VStack {
+                emptyView(title: "Veri yok", reason: reason)
+                LastUpdatedLabel(date: repository.lastDataUpdate)
+                    .padding()
+            }
         case let .failed(message):
-            emptyView(title: "Hata", reason: message)
+            VStack {
+                emptyView(title: "Hata", reason: message)
+                LastUpdatedLabel(date: repository.lastDataUpdate)
+                    .padding()
+            }
         }
     }
 
