@@ -16,7 +16,7 @@ Repoda, yapay zekâ destekli geliştirme için ücretsiz bir rehber paketi vard�
 
 ## Özellikler
 
-- Havalimanı arama (IATA, şehir, ad) — `Resources/airports.json`, internet gerektirmez
+- Havalimanı arama (IATA, şehir, ad, ülke; Türkçe diakritiksiz arama) — `Resources/airports.json` (~4000 IATA, çevrimdışı)
 - **Ana ekran widget’ı** (küçük / orta, Türkçe): rota + uçuş no + durum; veri widget içinde Asemanjoo’dan (App Group yok)
 - Gidiş ve dönüş için ayrı tarih seçimi; sonuçlar **Gidiş / Dönüş** sekmelerinde
 - Uçuş kartları: havayolu rozeti, saatler (yerel), süre, terminal / kapı / durum; karta dokununca detay
@@ -58,6 +58,10 @@ xcodegen generate
 open UcaklaraBak.xcodeproj
 ```
 
+## Havalimanı verisi
+
+`Resources/airports.json`, [OurAirports](https://ourairports.com/data/) `airports.csv` dosyasından üretilir (filtre: IATA kodu olan large/medium/small havalimanı, `scheduled_service=yes`). **Lisans:** veri kümesi [Public Domain](https://ourairports.com/data/) (OurAirports). Yeniden üretim: `pip install timezonefinder` → `python3 Scripts/build_airports.py`.
+
 ## Lisans
 
-Deneme amaçlı açık kaynak. Asemanjoo verisi ODbL koşullarına tabidir; AeroDataBox / RapidAPI plan şartlarına uyun.
+Deneme amaçlı açık kaynak. Asemanjoo verisi ODbL koşullarına tabidir; AeroDataBox / RapidAPI plan şartlarına uyun. OurAirports havalimanı listesi Public Domain’dır.

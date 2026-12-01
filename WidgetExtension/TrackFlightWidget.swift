@@ -74,7 +74,20 @@ struct TrackFlightProvider: AppIntentTimelineProvider {
             status: "Planlanan",
             dataSource: "Asemanjoo",
             scheduledDepartureISO: nil,
-            scheduledArrivalISO: nil
+            scheduledArrivalISO: nil,
+            estimatedDepartureISO: nil,
+            estimatedArrivalISO: nil,
+            departureDelayMinutes: nil,
+            arrivalDelayMinutes: nil,
+            arrivalGate: nil,
+            baggageBelt: nil,
+            aircraftType: nil,
+            aircraftRegistration: nil,
+            callsign: nil,
+            statusDetail: nil,
+            flightStage: nil,
+            delayStatus: nil,
+            codeshareNumbers: nil
         )
     }
 }

@@ -7,10 +7,32 @@ on:
   workflow_dispatch:
 
 jobs:
-  build-ipa:
-    # Pinned GA label (actions/runner-images); macos-latest → macOS 26 arm64.
-    runs-on: macos-15
+  # Diagnosis: if this job never gets a runner, the problem is not macOS-specific.
+  runner-canary:
+    name: Runner canary (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
+      - name: Echo + uname
+        run: |
+          echo "=== Actions runner canary (ubuntu-latest) ==="
+          echo "runner_name=${RUNNER_NAME}"
+          echo "runner_os=${RUNNER_OS}"
+          uname -a
+          date -u
+
+  build-ipa:
+    runs-on: macos-14
+    timeout-minutes: 45
+    steps:
+      - name: Runner probe (macos-14)
+        run: |
+          echo "=== macOS runner probe ==="
+          echo "runner_name=${RUNNER_NAME}"
+          echo "runner_os=${RUNNER_OS}"
+          sw_vers || true
+          uname -a
+
       - name: Checkout
         uses: actions/checkout@v4
 

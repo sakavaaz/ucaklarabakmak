@@ -47,6 +47,21 @@ struct Flight: Identifiable, Equatable, Hashable {
     let dataSource: String
     let scheduledDepartureISO: String?
     let scheduledArrivalISO: String?
+    /// Asemanjoo `ts` when it differs from `sched_ts`; AeroDataBox `revisedTime.local` when present.
+    let estimatedDepartureISO: String?
+    let estimatedArrivalISO: String?
+    /// Whole-minute delay vs schedule at departure/arrival station when the API exposes it.
+    let departureDelayMinutes: Int?
+    let arrivalDelayMinutes: Int?
+    let arrivalGate: String?
+    let baggageBelt: String?
+    let aircraftType: String?
+    let aircraftRegistration: String?
+    let callsign: String?
+    let statusDetail: String?
+    let flightStage: String?
+    let delayStatus: String?
+    let codeshareNumbers: [String]?
 }
 
 struct FlightSearchCriteria: Equatable {
@@ -82,4 +97,35 @@ enum FlightLoadState: Equatable {
     case loaded(TripFlights)
     case empty(reason: String)
     case failed(message: String)
+}
+
+enum FlightPresentation {
+    static func hm(iso: String?, timeZone: TimeZone) -> String? {
+        guard let iso, let date = parseISO(iso) else { return nil }
+        let f = DateFormatter()
+        f.timeZone = timeZone
+        f.dateFormat = "HH:mm"
+        return f.string(from: date)
+    }
+
+    static func parseISO(_ iso: String) -> Date? {
+        let withFrac = ISO8601DateFormatter()
+        withFrac.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let d = withFrac.date(from: iso) { return d }
+        let plain = ISO8601DateFormatter()
+        plain.formatOptions = [.withInternetDateTime]
+        return plain.date(from: iso)
+    }
+
+    /// UI progress from a live ops stage string (not interpolated between times).
+    static func progressFraction(stage: String?) -> Double? {
+        guard let stage else { return nil }
+        switch stage.uppercased() {
+        case "SCHEDULED": return 0.05
+        case "ON_GROUND", "TAXIING": return 0.2
+        case "DEPARTED", "EN_ROUTE", "AIRBORNE": return 0.55
+        case "LANDED": return 1
+        default: return nil
+        }
+    }
 }

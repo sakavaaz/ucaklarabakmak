@@ -89,6 +89,8 @@ private struct AeroFlightRow: Decodable {
     let departure: AeroMovement?
     let arrival: AeroMovement?
     let status: String?
+    let aircraft: AeroAircraft?
+    let codeshared: [AeroCodeshareRef]?
 
     var destinationIATA: String? {
         arrival?.airport?.iata ?? arrival?.airport?.displayCode
@@ -97,10 +99,19 @@ private struct AeroFlightRow: Decodable {
     func asFlight(origin: String, destination: String) -> Flight {
         let fn = number ?? "—"
         let airlineName = airline?.name ?? airline?.iata ?? "—"
-        let dep = departure?.scheduledTime?.local?.hm() ?? "—"
-        let arr = arrival?.scheduledTime?.local?.hm() ?? "—"
+        let schedDep = departure?.scheduledTime?.local
+        let schedArr = arrival?.scheduledTime?.local
+        let dep = schedDep?.hm() ?? "—"
+        let arr = schedArr?.hm() ?? "—"
         let st = status?.nilIfEmpty
-        let dur = AeroFlightRow.durationMinutes(dep: departure?.scheduledTime?.local, arr: arrival?.scheduledTime?.local)
+        let dur = AeroFlightRow.durationMinutes(dep: schedDep, arr: schedArr)
+
+        let estDep = departure?.revisedTime?.local?.nilIfEmpty
+        let estArr = arrival?.revisedTime?.local?.nilIfEmpty
+        let depDelay = Self.delayMinutes(scheduled: schedDep, revised: estDep)
+        let arrDelay = Self.delayMinutes(scheduled: schedArr, revised: estArr)
+
+        let shares = codeshared?.compactMap { $0.number?.nilIfEmpty }.filter { !$0.isEmpty }
 
         return Flight(
             id: "\(fn)-\(origin)-\(destination)-\(dep)-\(arr)",
@@ -117,8 +128,21 @@ private struct AeroFlightRow: Decodable {
             gate: departure?.gate?.nilIfEmpty,
             status: st,
             dataSource: "AeroDataBox",
-            scheduledDepartureISO: departure?.scheduledTime?.local,
-            scheduledArrivalISO: arrival?.scheduledTime?.local
+            scheduledDepartureISO: schedDep,
+            scheduledArrivalISO: schedArr,
+            estimatedDepartureISO: estDep == schedDep ? nil : estDep,
+            estimatedArrivalISO: estArr == schedArr ? nil : estArr,
+            departureDelayMinutes: depDelay,
+            arrivalDelayMinutes: arrDelay,
+            arrivalGate: arrival?.gate?.nilIfEmpty,
+            baggageBelt: arrival?.baggage?.nilIfEmpty,
+            aircraftType: aircraft?.model?.nilIfEmpty,
+            aircraftRegistration: aircraft?.reg?.nilIfEmpty,
+            callsign: nil,
+            statusDetail: status?.nilIfEmpty,
+            flightStage: nil,
+            delayStatus: nil,
+            codeshareNumbers: shares?.isEmpty == false ? shares : nil
         )
     }
 
@@ -127,6 +151,13 @@ private struct AeroFlightRow: Decodable {
               let d = parseLocalISO(dep), let a = parseLocalISO(arr) else { return nil }
         let mins = Int(a.timeIntervalSince(d) / 60)
         return mins > 0 ? mins : nil
+    }
+
+    private static func delayMinutes(scheduled: String?, revised: String?) -> Int? {
+        guard let scheduled, let revised,
+              let s = parseLocalISO(scheduled), let r = parseLocalISO(revised) else { return nil }
+        let mins = Int(r.timeIntervalSince(s) / 60)
+        return mins != 0 ? mins : nil
     }
 
     private static func parseLocalISO(_ local: String) -> Date? {
@@ -144,11 +175,22 @@ private struct AeroAirline: Decodable {
     let iata: String?
 }
 
+private struct AeroAircraft: Decodable {
+    let reg: String?
+    let model: String?
+}
+
+private struct AeroCodeshareRef: Decodable {
+    let number: String?
+}
+
 private struct AeroMovement: Decodable {
     let scheduledTime: AeroScheduledTime?
+    let revisedTime: AeroScheduledTime?
     let airport: AeroAirport?
     let terminal: String?
     let gate: String?
+    let baggage: String?
 }
 
 private struct AeroScheduledTime: Decodable {
