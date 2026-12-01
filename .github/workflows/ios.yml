@@ -66,6 +66,21 @@ jobs:
             -derivedDataPath DerivedData \
             build
 
+      - name: Validate widget appex Info.plist (NSExtension)
+        run: |
+          set -euo pipefail
+          APP_PATH="$(find DerivedData -path '*/Release-iphoneos/UcaklaraBak.app' -type d | head -1)"
+          test -d "$APP_PATH"
+          APPEX_PLIST="$APP_PATH/PlugIns/UcaklaraBakWidget.appex/Info.plist"
+          test -f "$APPEX_PLIST"
+          echo "=== UcaklaraBakWidget.appex Info.plist (built product) ==="
+          plutil -p "$APPEX_PLIST"
+          POINT="$(plutil -extract NSExtension.NSExtensionPointIdentifier raw "$APPEX_PLIST")"
+          if [ "$POINT" != "com.apple.widgetkit-extension" ]; then
+            echo "Invalid NSExtension.NSExtensionPointIdentifier: ${POINT:-<missing>}"
+            exit 1
+          fi
+
       - name: Package unsigned IPA
         run: |
           set -euo pipefail
@@ -91,6 +106,12 @@ jobs:
             exit 1
           }
           test -n "$(unzip -l UcaklaraBak.ipa | grep -E 'UcaklaraBakWidget\.appex/')"
+          unzip -q -o UcaklaraBak.ipa "Payload/UcaklaraBak.app/PlugIns/UcaklaraBakWidget.appex/Info.plist" -d ipa-verify
+          APPEX_IPA_PLIST="ipa-verify/Payload/UcaklaraBak.app/PlugIns/UcaklaraBakWidget.appex/Info.plist"
+          echo "=== UcaklaraBakWidget.appex Info.plist (inside IPA) ==="
+          plutil -p "$APPEX_IPA_PLIST"
+          POINT="$(plutil -extract NSExtension.NSExtensionPointIdentifier raw "$APPEX_IPA_PLIST")"
+          test "$POINT" = "com.apple.widgetkit-extension"
 
       - name: Upload unsigned IPA artifact
         uses: actions/upload-artifact@v4
