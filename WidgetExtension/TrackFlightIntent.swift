@@ -16,6 +16,13 @@ struct TrackFlightIntent: WidgetConfigurationIntent {
     @Parameter(title: "Gidiş tarihi")
     var travelDate: Date?
 
+    init() {
+        origin = "ESB"
+        destination = "STR"
+        flightNumber = ""
+        travelDate = nil
+    }
+
     func normalizedFlightNumber() -> String? {
         let t = flightNumber.trimmingCharacters(in: .whitespacesAndNewlines)
         return t.isEmpty ? nil : t.uppercased()
