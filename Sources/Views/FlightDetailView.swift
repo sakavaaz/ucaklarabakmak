@@ -36,6 +36,18 @@ struct FlightDetailView: View {
     var body: some View {
         List {
             headerSection
+            if AirportCatalog.airport(for: flight.originIATA) != nil,
+               AirportCatalog.airport(for: flight.destinationIATA) != nil {
+                Section {
+                    FlightRouteMapView(flight: flight)
+                        .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+                } header: {
+                    Text("Rota haritası")
+                } footer: {
+                    Text("Uçak konumu, kalkış–varış saatlerine göre tahmini interpolasyondur.")
+                        .font(.caption2)
+                }
+            }
             timelineSection
             weatherSection
             if hasOperationsSection {
@@ -117,8 +129,8 @@ struct FlightDetailView: View {
                 estimatedISO: flight.estimatedDepartureISO,
                 delayMinutes: flight.departureDelayMinutes
             )
-            if let progress = FlightPresentation.progressFraction(stage: flight.flightStage) {
-                ProgressView(value: progress)
+            if let progress = FlightPresentation.progressFraction(flight: flight) {
+                FlightProgressBar(fraction: progress)
                     .padding(.vertical, 4)
                 if let stage = flight.flightStage {
                     Text(stageLabel(stage))
@@ -299,6 +311,10 @@ struct FlightDetailView: View {
             if let match = rows.first(where: { $0.flightNumber == flight.flightNumber }) {
                 flight = match
             }
+        } catch is CancellationError {
+            return
+        } catch let urlError as URLError where urlError.code == .cancelled {
+            return
         } catch {
             // keep existing flight; weather may still refresh
         }

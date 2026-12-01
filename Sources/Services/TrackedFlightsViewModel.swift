@@ -57,6 +57,10 @@ final class TrackedFlightsViewModel: ObservableObject {
                 let placeholder = flight ?? offlinePlaceholder(for: trackRow)
                 built.append(TrackedFlightRecord(track: trackRow, flight: placeholder, weather: weather))
             } catch {
+                if error is CancellationError || Task.isCancelled {
+                    isLoading = false
+                    return
+                }
                 updatedTracks.append(track)
                 built.append(TrackedFlightRecord(track: track, flight: offlinePlaceholder(for: track), weather: nil))
             }

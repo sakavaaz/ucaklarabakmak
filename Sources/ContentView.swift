@@ -41,7 +41,7 @@ struct ContentView: View {
                 if DemoScreenshotMode.isActive {
                     await repository.loadDemoScreenshot()
                 } else {
-                    await repository.refresh()
+                    await repository.refresh(pullToRefresh: true)
                 }
             }
             .task(id: refreshToken) {

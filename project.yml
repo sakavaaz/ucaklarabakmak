@@ -23,9 +23,8 @@ targets:
         excludes:
           - "**/.DS_Store"
     resources:
-      - path: Resources
-        excludes:
-          - "**/.DS_Store"
+      - path: Resources/airports.json
+        buildPhase: resources
     dependencies:
       - target: UcaklaraBakWidget
         embed: true
@@ -61,6 +60,7 @@ targets:
           - "**/.DS_Store"
     resources:
       - path: Resources/airports.json
+        buildPhase: resources
     info:
       path: WidgetExtension/Info.plist
       properties:

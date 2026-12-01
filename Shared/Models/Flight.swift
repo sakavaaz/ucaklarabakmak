@@ -66,6 +66,18 @@ struct Flight: Identifiable, Equatable, Hashable {
     let codeshareNumbers: [String]?
 }
 
+extension Flight {
+    func departureTimeAtOrigin() -> String {
+        let tz = AirportCatalog.airport(for: originIATA)?.timeZone ?? .current
+        return FlightPresentation.hm(iso: estimatedDepartureISO ?? scheduledDepartureISO, timeZone: tz) ?? departureLocal
+    }
+
+    func arrivalTimeAtDestination() -> String {
+        let tz = AirportCatalog.airport(for: destinationIATA)?.timeZone ?? .current
+        return FlightPresentation.hm(iso: estimatedArrivalISO ?? scheduledArrivalISO, timeZone: tz) ?? arrivalLocal
+    }
+}
+
 struct FlightSearchCriteria: Equatable {
     var originIATA: String = "ESB"
     var destinationIATA: String = "STR"

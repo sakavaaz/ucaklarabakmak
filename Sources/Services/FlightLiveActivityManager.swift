@@ -62,11 +62,28 @@ enum FlightLiveActivityManager {
         destWeather: AirportWeather?,
         updatedAt: Date
     ) -> FlightActivityAttributes.ContentState {
-        FlightActivityAttributes.ContentState(
+        let originTZ = AirportCatalog.airport(for: flight.originIATA)?.timeZone ?? .current
+        let destTZ = AirportCatalog.airport(for: flight.destinationIATA)?.timeZone ?? .current
+        let depISO = flight.estimatedDepartureISO ?? flight.scheduledDepartureISO
+        let arrISO = flight.estimatedArrivalISO ?? flight.scheduledArrivalISO
+        let depTime = FlightPresentation.hm(iso: depISO, timeZone: originTZ) ?? flight.departureLocal
+        let arrTime = FlightPresentation.hm(iso: arrISO, timeZone: destTZ) ?? flight.arrivalLocal
+        let delay = flight.departureDelayMinutes ?? flight.arrivalDelayMinutes
+
+        return FlightActivityAttributes.ContentState(
             status: flight.status,
-            departureLocal: flight.departureLocal,
-            arrivalLocal: flight.arrivalLocal,
+            departureLocal: depTime,
+            arrivalLocal: arrTime,
+            departureLabel: "\(flight.originIATA) yerel",
+            arrivalLabel: "\(flight.destinationIATA) yerel",
             gate: flight.gate,
+            departureTerminal: flight.departureTerminal,
+            arrivalGate: flight.arrivalGate,
+            baggageBelt: flight.baggageBelt,
+            delayMinutes: delay,
+            aircraftType: flight.aircraftType,
+            aircraftRegistration: flight.aircraftRegistration,
+            progressFraction: FlightPresentation.progressFraction(flight: flight),
             lastUpdated: updatedAt,
             originTempC: originWeather.map { Int($0.temperatureC.rounded()) },
             destTempC: destWeather.map { Int($0.temperatureC.rounded()) }

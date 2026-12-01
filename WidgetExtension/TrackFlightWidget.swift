@@ -233,7 +233,7 @@ struct TrackFlightWidgetView: View {
                     Text("\(row.flight.originIATA)→\(row.flight.destinationIATA)")
                         .font(.caption2)
                     Spacer()
-                    Text("\(row.flight.departureLocal)-\(row.flight.arrivalLocal)")
+                    Text("\(row.flight.departureTimeAtOrigin())-\(row.flight.arrivalTimeAtDestination())")
                         .font(.caption2.monospacedDigit())
                 }
                 if let w = row.weather?.origin {
@@ -265,11 +265,15 @@ struct TrackFlightWidgetView: View {
                 .lineLimit(1)
 
             HStack(spacing: 12) {
-                timeBlock(code: f.originIATA, time: f.departureLocal)
+                timeBlock(code: f.originIATA, time: f.departureTimeAtOrigin())
                 Image(systemName: "arrow.right")
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
-                timeBlock(code: f.destinationIATA, time: f.arrivalLocal)
+                timeBlock(code: f.destinationIATA, time: f.arrivalTimeAtDestination())
+            }
+
+            if let p = FlightPresentation.progressFraction(flight: f) {
+                FlightProgressBar(fraction: p)
             }
 
             if family == .systemMedium || family == .systemLarge {
@@ -281,6 +285,20 @@ struct TrackFlightWidgetView: View {
                     if let gate = f.gate {
                         Label(gate, systemImage: "door.left.hand.open")
                             .font(.caption2)
+                    }
+                    if let belt = f.baggageBelt {
+                        Label(belt, systemImage: "suitcase")
+                            .font(.caption2)
+                    }
+                    if let d = f.departureDelayMinutes ?? f.arrivalDelayMinutes, d != 0 {
+                        Text("+\(d)dk")
+                            .font(.caption2)
+                            .foregroundStyle(.orange)
+                    }
+                    if let type = f.aircraftType {
+                        Text(type)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
                     }
                     if let mins = f.durationMinutes, mins > 0 {
                         Text("\(mins / 60)sa \(mins % 60)dk")

@@ -67,8 +67,10 @@ final class FlightRepository: ObservableObject {
         ]
     }
 
-    func refresh() async {
-        state = .loading
+    func refresh(pullToRefresh: Bool = false) async {
+        if !pullToRefresh {
+            state = .loading
+        }
         persistCriteria()
 
         let origin = criteria.originIATA.uppercased()
@@ -113,9 +115,19 @@ final class FlightRepository: ObservableObject {
                 await prefetchWeather(for: visible)
             }
         } catch {
+            if error is CancellationError || Task.isCancelled { return }
+            if let urlError = error as? URLError, urlError.code == .cancelled { return }
+            if Self.isBenignCancellation(error) { return }
             lastDataUpdate = Date()
             state = .failed(message: error.localizedDescription)
         }
+    }
+
+    private static func isBenignCancellation(_ error: Error) -> Bool {
+        let ns = error as NSError
+        if ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled { return true }
+        if ns.localizedDescription.lowercased().contains("cancel") { return true }
+        return false
     }
 
     private func prefetchWeather(for flights: [Flight]) async {

@@ -66,6 +66,17 @@ jobs:
             -derivedDataPath DerivedData \
             build
 
+      - name: Verify airports.json in app bundle
+        run: |
+          set -euo pipefail
+          APP_PATH="$(find DerivedData -path '*/Release-iphoneos/UcaklaraBak.app' -type d | head -1)"
+          test -d "$APP_PATH"
+          JSON="$APP_PATH/airports.json"
+          test -f "$JSON"
+          COUNT="$(python3 -c "import json; print(len(json.load(open('''$JSON'''))))")"
+          echo "airports.json entries: $COUNT"
+          test "$COUNT" -gt 1000
+
       - name: Validate widget appex Info.plist (NSExtension)
         run: |
           set -euo pipefail
@@ -112,6 +123,10 @@ jobs:
           plutil -p "$APPEX_IPA_PLIST"
           POINT="$(plutil -extract NSExtension.NSExtensionPointIdentifier raw "$APPEX_IPA_PLIST")"
           test "$POINT" = "com.apple.widgetkit-extension"
+          unzip -q -o UcaklaraBak.ipa "Payload/UcaklaraBak.app/airports.json" -d ipa-verify
+          COUNT="$(python3 -c "import json; print(len(json.load(open('ipa-verify/Payload/UcaklaraBak.app/airports.json'))))")"
+          echo "IPA airports.json entries: $COUNT"
+          test "$COUNT" -gt 1000
 
       - name: Upload unsigned IPA artifact
         uses: actions/upload-artifact@v4

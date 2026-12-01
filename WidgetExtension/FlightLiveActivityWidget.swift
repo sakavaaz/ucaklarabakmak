@@ -10,31 +10,37 @@ struct FlightLiveActivityWidget: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    VStack(alignment: .leading) {
+                    VStack(alignment: .leading, spacing: 2) {
                         Text(context.attributes.flightNumber)
                             .font(.headline.monospacedDigit())
-                        Text(context.attributes.originIATA)
+                        Text(context.attributes.airlineName)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        Text(context.state.departureLabel)
                             .font(.caption2)
                     }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    VStack(alignment: .trailing) {
+                    VStack(alignment: .trailing, spacing: 2) {
                         Text(context.state.departureLocal)
                             .font(.headline.monospacedDigit())
                         Text(context.state.arrivalLocal)
                             .font(.caption.monospacedDigit())
-                    }
-                }
-                DynamicIslandExpandedRegion(.bottom) {
-                    HStack {
-                        if let st = context.state.status {
-                            Text(st).font(.caption)
-                        }
-                        Spacer()
-                        Text("Son güncelleme: \(LastUpdatedLabel.hhmm(context.state.lastUpdated))")
+                        Text(context.state.arrivalLabel)
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    if let p = context.state.progressFraction {
+                        FlightProgressBar(fraction: p)
+                    }
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    opsRow(context: context.state)
+                    Text("Son güncelleme: \(LastUpdatedLabel.hhmm(context.state.lastUpdated))")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
                 }
             } compactLeading: {
                 Text(context.attributes.originIATA)
@@ -48,8 +54,8 @@ struct FlightLiveActivityWidget: Widget {
         }
     }
 
-  private func lockScreen(context: ActivityViewContext<FlightActivityAttributes>) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+    private func lockScreen(context: ActivityViewContext<FlightActivityAttributes>) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("\(context.attributes.airlineName) · \(context.attributes.flightNumber)")
                     .font(.headline)
@@ -62,24 +68,68 @@ struct FlightLiveActivityWidget: Widget {
                         .background(.quaternary, in: Capsule())
                 }
             }
-            HStack(spacing: 16) {
-                Text("\(context.attributes.originIATA) \(context.state.departureLocal)")
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(context.state.departureLocal)
+                        .font(.title3.bold().monospacedDigit())
+                    Text(context.attributes.originIATA)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
                 Image(systemName: "arrow.right")
-                Text("\(context.attributes.destinationIATA) \(context.state.arrivalLocal)")
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(context.state.arrivalLocal)
+                        .font(.title3.bold().monospacedDigit())
+                    Text(context.attributes.destinationIATA)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
             }
-            .font(.subheadline.monospacedDigit())
+            if let p = context.state.progressFraction {
+                FlightProgressBar(fraction: p)
+            }
+            opsRow(context: context.state)
             HStack(spacing: 12) {
                 if let t = context.state.originTempC {
                     Label("\(t)°", systemImage: "thermometer.medium")
                         .font(.caption)
                 }
-                if let g = context.state.gate {
-                    Label(g, systemImage: "door.left.hand.open")
-                        .font(.caption)
-                }
                 Spacer()
                 Text("Son güncelleme: \(LastUpdatedLabel.hhmm(context.state.lastUpdated))")
                     .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func opsRow(context: FlightActivityAttributes.ContentState) -> some View {
+        HStack(spacing: 10) {
+            if let term = context.departureTerminal {
+                Label("T\(term)", systemImage: "building.2")
+                    .font(.caption2)
+            }
+            if let gate = context.gate {
+                Label(gate, systemImage: "door.left.hand.open")
+                    .font(.caption2)
+            }
+            if let belt = context.baggageBelt {
+                Label(belt, systemImage: "suitcase")
+                    .font(.caption2)
+            }
+            if let d = context.delayMinutes, d != 0 {
+                Text("+\(d) dk")
+                    .font(.caption2)
+                    .foregroundStyle(.orange)
+            }
+            if let type = context.aircraftType {
+                Text(type)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            if let reg = context.aircraftRegistration {
+                Text(reg)
+                    .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
             }
         }

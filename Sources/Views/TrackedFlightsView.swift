@@ -76,9 +76,20 @@ struct TrackedFlightRowView: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             HStack(spacing: 12) {
-                Text(record.flight.departureLocal).font(.title3.bold().monospacedDigit())
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(record.flight.departureTimeAtOrigin())
+                        .font(.title3.bold().monospacedDigit())
+                    Text(record.flight.originIATA).font(.caption2).foregroundStyle(.secondary)
+                }
                 Image(systemName: "arrow.right").font(.caption)
-                Text(record.flight.arrivalLocal).font(.title3.bold().monospacedDigit())
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(record.flight.arrivalTimeAtDestination())
+                        .font(.title3.bold().monospacedDigit())
+                    Text(record.flight.destinationIATA).font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+            if let p = FlightPresentation.progressFraction(flight: record.flight) {
+                FlightProgressBar(fraction: p)
             }
             HStack {
                 if let d = record.flight.departureDelayMinutes, d != 0 {
