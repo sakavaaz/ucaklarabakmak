@@ -8,7 +8,8 @@ on:
 
 jobs:
   build-ipa:
-    runs-on: macos-latest
+    # Pinned GA label (actions/runner-images); macos-latest → macOS 26 arm64.
+    runs-on: macos-15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
