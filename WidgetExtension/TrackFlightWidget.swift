@@ -126,7 +126,7 @@ struct TrackFlightProvider: AppIntentTimelineProvider {
         var rows: [WidgetTrackedRow] = []
         for track in tracks {
             do {
-                var flights = try await FlightLegLoader.fetch(
+                var flights = try await AsemanjooClient().fetch(
                     origin: track.originIATA,
                     destination: track.destinationIATA,
                     on: track.outboundDate
