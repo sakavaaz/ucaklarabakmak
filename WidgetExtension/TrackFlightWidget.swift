@@ -88,7 +88,7 @@ struct TrackFlightProvider: AppIntentTimelineProvider {
         let day = configuration.travelDay()
 
         do {
-            var flights = try await FlightLegLoader.fetch(origin: origin, destination: dest, on: day)
+            var flights = try await AsemanjooClient().fetch(origin: origin, destination: dest, on: day)
             if let fn = configuration.normalizedFlightNumber() {
                 flights = flights.filter { $0.flightNumber.uppercased().contains(fn) }
             }

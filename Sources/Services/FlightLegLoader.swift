@@ -1,6 +1,6 @@
 import Foundation
 
-/// Shared leg fetch for search, detail refresh, tracked list, widget.
+/// App leg fetch — AeroDataBox when Keychain key exists, otherwise ücretsiz panolar.
 enum FlightLegLoader {
     static func fetch(origin: String, destination: String, on day: Date) async throws -> [Flight] {
         let originUP = origin.uppercased()
