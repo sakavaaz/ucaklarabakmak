@@ -64,18 +64,18 @@ enum FlightLiveActivityManager {
     ) -> FlightActivityAttributes.ContentState {
         let originTZ = AirportCatalog.airport(for: flight.originIATA)?.timeZone ?? .current
         let destTZ = AirportCatalog.airport(for: flight.destinationIATA)?.timeZone ?? .current
-        let depISO = flight.estimatedDepartureISO ?? flight.scheduledDepartureISO
-        let arrISO = flight.estimatedArrivalISO ?? flight.scheduledArrivalISO
-        let depTime = FlightPresentation.hm(iso: depISO, timeZone: originTZ) ?? flight.departureLocal
-        let arrTime = FlightPresentation.hm(iso: arrISO, timeZone: destTZ) ?? flight.arrivalLocal
-        let delay = flight.departureDelayMinutes ?? flight.arrivalDelayMinutes
+        let depTime = flight.scheduledDepartureAtOrigin()
+        let arrTime = flight.scheduledArrivalAtDestination()
+        let delay = flight.departureDelayMinutes ?? flight.effectiveArrivalDelayMinutes()
+        var arrLabel = "\(flight.destinationIATA) yerel"
+        if flight.arrivalIsEstimate { arrLabel += " · tahmini" }
 
         return FlightActivityAttributes.ContentState(
             status: flight.status,
             departureLocal: depTime,
             arrivalLocal: arrTime,
             departureLabel: "\(flight.originIATA) yerel",
-            arrivalLabel: "\(flight.destinationIATA) yerel",
+            arrivalLabel: arrLabel,
             gate: flight.gate,
             departureTerminal: flight.departureTerminal,
             arrivalGate: flight.arrivalGate,

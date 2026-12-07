@@ -109,7 +109,8 @@ final class TrackedFlightsViewModel: ObservableObject {
             statusDetail: nil,
             flightStage: nil,
             delayStatus: nil,
-            codeshareNumbers: nil
+            codeshareNumbers: nil,
+            arrivalIsEstimate: false
         )
     }
 }

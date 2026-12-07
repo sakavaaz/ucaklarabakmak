@@ -64,17 +64,50 @@ struct Flight: Identifiable, Equatable, Hashable {
     let flightStage: String?
     let delayStatus: String?
     let codeshareNumbers: [String]?
+    /// Varış saati rota tahminiyle üretildi (Asemanjoo varış panosu yok).
+    let arrivalIsEstimate: Bool
 }
 
 extension Flight {
+    private var originTimeZone: TimeZone {
+        AirportCatalog.airport(for: originIATA)?.timeZone ?? .current
+    }
+
+    private var destinationTimeZone: TimeZone {
+        AirportCatalog.airport(for: destinationIATA)?.timeZone ?? .current
+    }
+
+    func scheduledDepartureAtOrigin() -> String {
+        FlightScheduleLogic.localHM(iso: scheduledDepartureISO, timeZone: originTimeZone) ?? departureLocal
+    }
+
+    func estimatedDepartureAtOrigin() -> String? {
+        FlightScheduleLogic.localHM(iso: estimatedDepartureISO, timeZone: originTimeZone)
+    }
+
+    func scheduledArrivalAtDestination() -> String {
+        FlightScheduleLogic.localHM(iso: scheduledArrivalISO, timeZone: destinationTimeZone) ?? arrivalLocal
+    }
+
+    func estimatedArrivalAtDestination() -> String? {
+        guard !arrivalIsEstimate else { return nil }
+        return FlightScheduleLogic.localHM(iso: estimatedArrivalISO, timeZone: destinationTimeZone)
+    }
+
     func departureTimeAtOrigin() -> String {
-        let tz = AirportCatalog.airport(for: originIATA)?.timeZone ?? .current
-        return FlightPresentation.hm(iso: estimatedDepartureISO ?? scheduledDepartureISO, timeZone: tz) ?? departureLocal
+        estimatedDepartureAtOrigin() ?? scheduledDepartureAtOrigin()
     }
 
     func arrivalTimeAtDestination() -> String {
-        let tz = AirportCatalog.airport(for: destinationIATA)?.timeZone ?? .current
-        return FlightPresentation.hm(iso: estimatedArrivalISO ?? scheduledArrivalISO, timeZone: tz) ?? arrivalLocal
+        scheduledArrivalAtDestination()
+    }
+
+    func arrivalScheduleFootnote() -> String? {
+        arrivalIsEstimate ? "Tahmini" : nil
+    }
+
+    func effectiveArrivalDelayMinutes() -> Int? {
+        arrivalIsEstimate ? nil : arrivalDelayMinutes
     }
 }
 

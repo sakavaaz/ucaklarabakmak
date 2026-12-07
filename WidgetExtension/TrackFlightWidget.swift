@@ -160,7 +160,8 @@ struct TrackFlightProvider: AppIntentTimelineProvider {
             statusDetail: nil,
             flightStage: nil,
             delayStatus: nil,
-            codeshareNumbers: nil
+            codeshareNumbers: nil,
+            arrivalIsEstimate: false
         )
     }
 }
@@ -265,11 +266,18 @@ struct TrackFlightWidgetView: View {
                 .lineLimit(1)
 
             HStack(spacing: 12) {
-                timeBlock(code: f.originIATA, time: f.departureTimeAtOrigin())
+                timeBlock(code: f.originIATA, time: f.scheduledDepartureAtOrigin())
                 Image(systemName: "arrow.right")
                     .font(.caption2)
                     .foregroundStyle(.tertiary)
-                timeBlock(code: f.destinationIATA, time: f.arrivalTimeAtDestination())
+                VStack(alignment: .leading, spacing: 0) {
+                    timeBlock(code: f.destinationIATA, time: f.scheduledArrivalAtDestination())
+                    if let foot = f.arrivalScheduleFootnote() {
+                        Text(foot)
+                            .font(.system(size: 8))
+                            .foregroundStyle(.orange)
+                    }
+                }
             }
 
             if let p = FlightPresentation.progressFraction(flight: f) {

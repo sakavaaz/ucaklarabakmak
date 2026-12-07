@@ -151,7 +151,8 @@ struct FlightDetailView: View {
                 timeZone: destTZ,
                 scheduledISO: flight.scheduledArrivalISO,
                 estimatedISO: flight.estimatedArrivalISO,
-                delayMinutes: flight.arrivalDelayMinutes
+                delayMinutes: flight.effectiveArrivalDelayMinutes(),
+                footnote: flight.arrivalScheduleFootnote()
             )
         }
     }
@@ -337,11 +338,17 @@ private struct TimelineLeg: View {
     let scheduledISO: String?
     let estimatedISO: String?
     let delayMinutes: Int?
+    var footnote: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
                 .font(.subheadline.weight(.semibold))
+            if let footnote {
+                Text(footnote)
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+            }
             if let sched = FlightPresentation.hm(iso: scheduledISO, timeZone: timeZone) {
                 LabeledContent("Planlanan", value: sched)
                     .font(.body.monospacedDigit())

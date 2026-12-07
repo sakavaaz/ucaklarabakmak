@@ -28,8 +28,8 @@ struct AsemanjooClient {
             origin: origin.uppercased(),
             destination: destination.uppercased(),
             selectedDay: dayKey,
-            originTZ: originAP.timeZone,
-            destTZ: destAP.timeZone
+            originAP: originAP,
+            destAP: destAP
         )
     }
 
@@ -63,9 +63,11 @@ struct AsemanjooClient {
         origin: String,
         destination: String,
         selectedDay: String,
-        originTZ: TimeZone,
-        destTZ: TimeZone
+        originAP: Airport,
+        destAP: Airport
     ) -> [Flight] {
+        let originTZ = originAP.timeZone
+        let destTZ = destAP.timeZone
         var byKey: [String: LegAccumulator] = [:]
 
         for row in rows {
@@ -89,24 +91,29 @@ struct AsemanjooClient {
         }
 
         return byKey.compactMap { fn, acc in
-            let statusRow = acc.originDep ?? acc.destArr ?? acc.fallback
-            guard let statusRow else { return nil }
-
-            let depRow = acc.originDep
+            guard let depRow = acc.originDep, let depISO = depRow.schedTs else { return nil }
             let arrRow = acc.destArr
+            let statusRow = depRow
 
-            let depISO = depRow?.schedTs ?? arrRow?.schedTs
-            let arrISO = arrRow?.schedTs ?? depRow?.schedTs
+            var arrISO = arrRow?.schedTs
+            var arrivalIsEstimate = false
+            if arrISO == nil, let depDate = parseISO(depISO) {
+                let est = FlightScheduleLogic.estimateArrivalDate(
+                    departure: depDate,
+                    from: originAP,
+                    to: destAP
+                )
+                arrISO = FlightScheduleLogic.formatISO(est)
+                arrivalIsEstimate = true
+            }
 
             let dep = hm(depISO, tz: originTZ)
             let arr = hm(arrISO, tz: destTZ)
             let duration = durationMinutes(depISO: depISO, arrISO: arrISO)
-
-            let depKey = depISO ?? dep
-            let opsRow = depRow ?? arrRow
+            let opsRow = depRow
 
             return Flight(
-                id: "\(fn)-\(origin)-\(destination)-\(depKey)",
+                id: "\(fn)-\(origin)-\(destination)-\(depISO)",
                 flightNumber: statusRow.flightNumber ?? fn,
                 airlineName: statusRow.airlineEn ?? statusRow.airlineFa ?? "—",
                 airlineIATA: airlineCode(from: statusRow.flightNumber),
@@ -115,26 +122,29 @@ struct AsemanjooClient {
                 departureLocal: dep,
                 arrivalLocal: arr,
                 durationMinutes: duration,
-                departureTerminal: depRow?.depTerminal,
+                departureTerminal: depRow.depTerminal,
                 arrivalTerminal: arrRow?.arrTerminal,
-                gate: depRow?.gate ?? arrRow?.gate,
+                gate: depRow.gate,
                 status: statusText(row: statusRow),
                 dataSource: "Asemanjoo",
-                scheduledDepartureISO: depRow?.schedTs,
-                scheduledArrivalISO: arrRow?.schedTs,
-                estimatedDepartureISO: estimateISO(scheduled: depRow?.schedTs, operational: depRow?.ts),
-                estimatedArrivalISO: estimateISO(scheduled: arrRow?.schedTs, operational: arrRow?.ts),
-                departureDelayMinutes: delayMinutes(delaySeconds: depRow?.delayS),
-                arrivalDelayMinutes: delayMinutes(delaySeconds: arrRow?.delayS),
+                scheduledDepartureISO: depISO,
+                scheduledArrivalISO: arrISO,
+                estimatedDepartureISO: estimateISO(scheduled: depRow.schedTs, operational: depRow.ts),
+                estimatedArrivalISO: arrivalIsEstimate
+                    ? nil
+                    : estimateISO(scheduled: arrRow?.schedTs, operational: arrRow?.ts),
+                departureDelayMinutes: delayMinutes(delaySeconds: depRow.delayS),
+                arrivalDelayMinutes: arrivalIsEstimate ? nil : delayMinutes(delaySeconds: arrRow?.delayS),
                 arrivalGate: arrRow?.gate,
                 baggageBelt: arrRow?.baggageBelt,
-                aircraftType: opsRow?.aircraftType,
-                aircraftRegistration: opsRow?.reg,
-                callsign: opsRow?.callsign,
+                aircraftType: opsRow.aircraftType,
+                aircraftRegistration: opsRow.reg,
+                callsign: opsRow.callsign,
                 statusDetail: statusRow.statusTextEn?.nilIfBlank ?? statusRow.statusText?.nilIfBlank,
                 flightStage: statusRow.flightStage,
                 delayStatus: statusRow.delayStatus,
-                codeshareNumbers: nil
+                codeshareNumbers: nil,
+                arrivalIsEstimate: arrivalIsEstimate
             )
         }
         .sorted { $0.departureLocal < $1.departureLocal }

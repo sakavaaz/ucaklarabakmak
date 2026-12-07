@@ -77,14 +77,17 @@ struct TrackedFlightRowView: View {
                 .foregroundStyle(.secondary)
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(record.flight.departureTimeAtOrigin())
+                    Text(record.flight.scheduledDepartureAtOrigin())
                         .font(.title3.bold().monospacedDigit())
                     Text(record.flight.originIATA).font(.caption2).foregroundStyle(.secondary)
                 }
                 Image(systemName: "arrow.right").font(.caption)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(record.flight.arrivalTimeAtDestination())
+                    Text(record.flight.scheduledArrivalAtDestination())
                         .font(.title3.bold().monospacedDigit())
+                    if let foot = record.flight.arrivalScheduleFootnote() {
+                        Text(foot).font(.caption2).foregroundStyle(.orange)
+                    }
                     Text(record.flight.destinationIATA).font(.caption2).foregroundStyle(.secondary)
                 }
             }

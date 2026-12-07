@@ -47,6 +47,9 @@ jobs:
           xcodebuild -version
           xcodebuild -showsdks | grep -E 'iphoneos|Simulator' | head -6
 
+      - name: Verify flight local time / arrival estimate logic
+        run: python3 Scripts/verify_flight_times.py
+
       - name: Generate Xcode project
         run: xcodegen generate
 

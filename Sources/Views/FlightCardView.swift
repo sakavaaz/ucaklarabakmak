@@ -20,8 +20,13 @@ struct FlightCardView: View {
 
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(flight.departureLocal)
+                        Text(flight.scheduledDepartureAtOrigin())
                             .font(.title3.bold().monospacedDigit())
+                        if let est = flight.estimatedDepartureAtOrigin(), est != flight.scheduledDepartureAtOrigin() {
+                            Text("Güncel \(est)")
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
                         Text(flight.originIATA)
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -32,8 +37,18 @@ struct FlightCardView: View {
                         .foregroundStyle(.tertiary)
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(flight.arrivalLocal)
+                        Text(flight.scheduledArrivalAtDestination())
                             .font(.title3.bold().monospacedDigit())
+                        if let foot = flight.arrivalScheduleFootnote() {
+                            Text(foot)
+                                .font(.caption2)
+                                .foregroundStyle(.orange)
+                        } else if let est = flight.estimatedArrivalAtDestination(),
+                                  est != flight.scheduledArrivalAtDestination() {
+                            Text("Güncel \(est)")
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
                         Text(flight.destinationIATA)
                             .font(.caption)
                             .foregroundStyle(.secondary)
@@ -75,7 +90,7 @@ struct FlightCardView: View {
         .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(
-            "\(flight.airlineName) \(flight.flightNumber), \(flight.originIATA) \(flight.departureLocal) — \(flight.destinationIATA) \(flight.arrivalLocal)"
+            "\(flight.airlineName) \(flight.flightNumber), \(flight.originIATA) \(flight.scheduledDepartureAtOrigin()) — \(flight.destinationIATA) \(flight.scheduledArrivalAtDestination())"
         )
     }
 

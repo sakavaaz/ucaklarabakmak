@@ -142,7 +142,8 @@ private struct AeroFlightRow: Decodable {
             statusDetail: status?.nilIfEmpty,
             flightStage: nil,
             delayStatus: nil,
-            codeshareNumbers: shares?.isEmpty == false ? shares : nil
+            codeshareNumbers: shares?.isEmpty == false ? shares : nil,
+            arrivalIsEstimate: false
         )
     }
 
