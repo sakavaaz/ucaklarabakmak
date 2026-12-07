@@ -64,8 +64,10 @@ struct Flight: Identifiable, Equatable, Hashable {
     let flightStage: String?
     let delayStatus: String?
     let codeshareNumbers: [String]?
-    /// Varış saati rota tahminiyle üretildi (Asemanjoo varış panosu yok).
+    /// Varış saati rota tahminiyle üretildi (varış panosu yok).
     let arrivalIsEstimate: Bool
+    /// Kalkış saati rota tahminiyle üretildi (kalkış panosu yok).
+    let departureIsEstimate: Bool
 }
 
 extension Flight {
@@ -103,11 +105,28 @@ extension Flight {
     }
 
     func arrivalScheduleFootnote() -> String? {
-        arrivalIsEstimate ? "Tahmini" : nil
+        arrivalIsEstimate ? "Tahmini varış" : nil
+    }
+
+    func departureScheduleFootnote() -> String? {
+        departureIsEstimate ? "Tahmini kalkış" : nil
     }
 
     func effectiveArrivalDelayMinutes() -> Int? {
         arrivalIsEstimate ? nil : arrivalDelayMinutes
+    }
+
+    func effectiveDepartureDelayMinutes() -> Int? {
+        departureIsEstimate ? nil : departureDelayMinutes
+    }
+
+    func arrivalDayOffsetBadge() -> String? {
+        FlightPresentation.arrivalDayOffsetBadge(
+            departureISO: scheduledDepartureISO,
+            arrivalISO: scheduledArrivalISO,
+            originIATA: originIATA,
+            destinationIATA: destinationIATA
+        )
     }
 }
 
@@ -156,11 +175,14 @@ enum FlightPresentation {
     }
 
     static func parseISO(_ iso: String) -> Date? {
+        let normalized = iso.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: " ", with: "T")
         let withFrac = ISO8601DateFormatter()
         withFrac.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let d = withFrac.date(from: iso) { return d }
+        if let d = withFrac.date(from: normalized) { return d }
         let plain = ISO8601DateFormatter()
         plain.formatOptions = [.withInternetDateTime]
+        if let d = plain.date(from: normalized) { return d }
         return plain.date(from: iso)
     }
 

@@ -21,6 +21,7 @@ struct FlightActivityAttributes: ActivityAttributes {
         var destTempC: Int?
     }
 
+    var flightRecordID: String
     var flightNumber: String
     var airlineName: String
     var originIATA: String

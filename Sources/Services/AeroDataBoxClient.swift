@@ -143,7 +143,8 @@ private struct AeroFlightRow: Decodable {
             flightStage: nil,
             delayStatus: nil,
             codeshareNumbers: shares?.isEmpty == false ? shares : nil,
-            arrivalIsEstimate: false
+            arrivalIsEstimate: false,
+            departureIsEstimate: false
         )
     }
 
@@ -212,9 +213,18 @@ private struct AeroAirport: Decodable {
 
 private extension String {
     func hm() -> String {
+        let normalized = replacingOccurrences(of: " ", with: "T")
+        if let date = FlightPresentation.parseISO(normalized) ?? FlightPresentation.parseISO(self) {
+            let f = DateFormatter()
+            f.timeZone = .current
+            f.dateFormat = "HH:mm"
+            return f.string(from: date)
+        }
         if count >= 16 {
             let parts = split(separator: "T")
             if parts.count == 2 { return String(parts[1].prefix(5)) }
+            let spaceParts = split(separator: " ")
+            if spaceParts.count == 2 { return String(spaceParts[1].prefix(5)) }
         }
         if count >= 5, contains(":") { return String(prefix(5)) }
         return self

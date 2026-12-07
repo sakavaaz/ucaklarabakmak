@@ -19,40 +19,30 @@ struct FlightCardView: View {
                 }
 
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(flight.scheduledDepartureAtOrigin())
-                            .font(.title3.bold().monospacedDigit())
-                        if let est = flight.estimatedDepartureAtOrigin(), est != flight.scheduledDepartureAtOrigin() {
-                            Text("Güncel \(est)")
-                                .font(.caption2.monospacedDigit())
-                                .foregroundStyle(.secondary)
-                        }
-                        Text(flight.originIATA)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+                    AirportTimeColumn(
+                        iata: flight.originIATA,
+                        time: flight.scheduledDepartureAtOrigin(),
+                        secondaryTime: {
+                            let e = flight.estimatedDepartureAtOrigin()
+                            return e != flight.scheduledDepartureAtOrigin() ? e : nil
+                        }(),
+                        footnote: flight.departureScheduleFootnote()
+                    )
 
                     Image(systemName: "airplane")
                         .font(.caption)
                         .foregroundStyle(.tertiary)
 
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(flight.scheduledArrivalAtDestination())
-                            .font(.title3.bold().monospacedDigit())
-                        if let foot = flight.arrivalScheduleFootnote() {
-                            Text(foot)
-                                .font(.caption2)
-                                .foregroundStyle(.orange)
-                        } else if let est = flight.estimatedArrivalAtDestination(),
-                                  est != flight.scheduledArrivalAtDestination() {
-                            Text("Güncel \(est)")
-                                .font(.caption2.monospacedDigit())
-                                .foregroundStyle(.secondary)
-                        }
-                        Text(flight.destinationIATA)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+                    AirportTimeColumn(
+                        iata: flight.destinationIATA,
+                        time: flight.scheduledArrivalAtDestination(),
+                        secondaryTime: {
+                            let e = flight.estimatedArrivalAtDestination()
+                            return e != flight.scheduledArrivalAtDestination() ? e : nil
+                        }(),
+                        footnote: flight.arrivalScheduleFootnote(),
+                        dayBadge: flight.arrivalDayOffsetBadge()
+                    )
 
                     Spacer(minLength: 0)
                     DurationLabel(minutes: flight.durationMinutes)

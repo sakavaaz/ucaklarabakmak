@@ -68,7 +68,12 @@ struct ContentView: View {
                 )
             }
         }
-        .onAppear { AirportCatalog.loadIfNeeded() }
+        .onAppear {
+            AirportCatalog.loadIfNeeded()
+            var c = repository.criteria
+            SearchPreferencesStore.clampDates(&c)
+            repository.criteria = c
+        }
     }
 
     private var refreshToken: String {
@@ -149,9 +154,9 @@ struct ContentView: View {
                 ProgressView("Uçuşlar yükleniyor…")
             } else {
                 ContentUnavailableView(
-                    "Hoş geldiniz",
+                    "Uçuş ara",
                     systemImage: "airplane.departure",
-                    description: Text("Aşağı çekerek aramayı başlatın.")
+                    description: Text("Güzergâh ve tarihi seçin; liste otomatik yenilenir.")
                 )
             }
             Spacer()
@@ -190,7 +195,10 @@ struct ContentView: View {
                                     .padding(.top, 8)
                             }
                             .buttonStyle(.plain)
-                            .accessibilityLabel("Takip et")
+                            .accessibilityLabel(
+                                TrackedFlightStore.isTracked(flight, travelDate: travelDate(for: flight))
+                                    ? "Takipten çıkar" : "Takip et"
+                            )
                         }
                         .id("\(flight.id)-\(trackRefreshToken.uuidString)")
                     }

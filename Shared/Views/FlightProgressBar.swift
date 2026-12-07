@@ -19,5 +19,7 @@ struct FlightProgressBar: View {
             }
         }
         .frame(height: 10)
+        .accessibilityLabel("Uçuş ilerlemesi")
+        .accessibilityValue("\(Int(min(max(fraction, 0), 1) * 100)) yüzde")
     }
 }

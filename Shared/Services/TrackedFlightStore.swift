@@ -28,11 +28,15 @@ enum TrackedFlightStore {
     private static let mirrorFileName = "tracked_flights.json"
 
     static func loadAll() -> [TrackedFlight] {
-        guard let data = UserDefaults.standard.data(forKey: defaultsKey),
-              let decoded = try? JSONDecoder().decode([TrackedFlight].self, from: data) else {
-            return migrateLegacySingle()
+        let list: [TrackedFlight]
+        if let data = UserDefaults.standard.data(forKey: defaultsKey),
+           let decoded = try? JSONDecoder().decode([TrackedFlight].self, from: data) {
+            list = pruneExpired(decoded)
+        } else {
+            list = migrateLegacySingle()
         }
-        return pruneExpired(decoded)
+        mirrorToAppGroup(list)
+        return list
     }
 
     static func isTracked(_ flight: Flight, travelDate: Date) -> Bool {

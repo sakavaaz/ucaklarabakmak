@@ -9,8 +9,17 @@ struct FlightRouteMapView: View {
     private var originAP: Airport? { AirportCatalog.airport(for: flight.originIATA) }
     private var destAP: Airport? { AirportCatalog.airport(for: flight.destinationIATA) }
 
-    private var progress: Double {
-        FlightPresentation.progressFraction(flight: flight) ?? 0.35
+    private var progressFraction: Double? {
+        FlightPresentation.progressFraction(flight: flight)
+    }
+
+    private var mapProgress: Double {
+        progressFraction ?? 0
+    }
+
+    private var showInFlightPosition: Bool {
+        guard let p = progressFraction else { return false }
+        return p > 0.02 && p < 0.98
     }
 
     var body: some View {
@@ -30,16 +39,22 @@ struct FlightRouteMapView: View {
                     let route = FlightPresentation.greatCircleCoordinates(from: originAP, to: destAP)
                     MapPolyline(coordinates: route)
                         .stroke(.blue, lineWidth: 2)
-                    let plane = FlightPresentation.greatCirclePoint(from: originAP, to: destAP, fraction: progress)
-                    Annotation("Tahmini konum", coordinate: plane) {
-                        VStack(spacing: 2) {
-                            Image(systemName: "airplane")
-                                .font(.caption.bold())
-                            Text("Tahmini konum")
-                                .font(.system(size: 8))
+                    if showInFlightPosition {
+                        let plane = FlightPresentation.greatCirclePoint(from: originAP, to: destAP, fraction: mapProgress)
+                        Annotation("Tahmini konum", coordinate: plane) {
+                            VStack(spacing: 2) {
+                                Image(systemName: "airplane")
+                                    .font(.caption.bold())
+                                Text("Tahmini konum")
+                                    .font(.system(size: 8))
+                            }
+                            .padding(4)
+                            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 6))
                         }
-                        .padding(4)
-                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 6))
+                    } else if progressFraction == nil {
+                        Annotation("Kalkış noktası", coordinate: .init(latitude: originAP.lat, longitude: originAP.lon)) {
+                            EmptyView()
+                        }
                     }
                 }
                 .mapStyle(.standard(elevation: .flat))

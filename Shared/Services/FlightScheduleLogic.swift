@@ -24,6 +24,13 @@ enum FlightScheduleLogic {
         return departure.addingTimeInterval(blockSeconds)
     }
 
+    static func estimateDepartureDate(arrival: Date, from: Airport, to: Airport) -> Date {
+        let km = greatCircleDistanceKm(from: from, to: to)
+        let cruiseSeconds = (km / cruiseSpeedKmh) * 3600
+        let blockSeconds = cruiseSeconds + Double(arrivalTaxiMinutes * 60)
+        return arrival.addingTimeInterval(-blockSeconds)
+    }
+
     static func formatISO(_ date: Date) -> String {
         let withFrac = ISO8601DateFormatter()
         withFrac.formatOptions = [.withInternetDateTime, .withFractionalSeconds]

@@ -80,7 +80,8 @@ enum SampleFlightsCatalog {
             flightStage: "SCHEDULED",
             delayStatus: "GREEN",
             codeshareNumbers: nil,
-            arrivalIsEstimate: false
+            arrivalIsEstimate: false,
+            departureIsEstimate: false
         )
     }
 
@@ -115,7 +116,8 @@ enum SampleFlightsCatalog {
             flightStage: nil,
             delayStatus: "YELLOW",
             codeshareNumbers: nil,
-            arrivalIsEstimate: false
+            arrivalIsEstimate: false,
+            departureIsEstimate: false
         )
     }
 

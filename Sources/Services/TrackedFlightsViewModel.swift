@@ -27,12 +27,11 @@ final class TrackedFlightsViewModel: ObservableObject {
 
         var built: [TrackedFlightRecord] = []
         var updatedTracks: [TrackedFlight] = []
-        let client = AsemanjooClient()
         let meteo = OpenMeteoClient.shared
 
         for track in tracks {
             do {
-                var flights = try await client.fetch(
+                var flights = try await FlightLegLoader.fetch(
                     origin: track.originIATA,
                     destination: track.destinationIATA,
                     on: track.outboundDate
@@ -93,10 +92,10 @@ final class TrackedFlightsViewModel: ObservableObject {
             departureTerminal: nil,
             arrivalTerminal: nil,
             gate: nil,
-            status: "Veri bekleniyor",
-            dataSource: "Asemanjoo",
+            status: "Veri yok",
+            dataSource: "Ücretsiz FIDS",
             scheduledDepartureISO: nil,
-            scheduledArrivalISO: track.scheduledArrivalISO,
+            scheduledArrivalISO: nil,
             estimatedDepartureISO: nil,
             estimatedArrivalISO: nil,
             departureDelayMinutes: nil,
@@ -110,7 +109,8 @@ final class TrackedFlightsViewModel: ObservableObject {
             flightStage: nil,
             delayStatus: nil,
             codeshareNumbers: nil,
-            arrivalIsEstimate: false
+            arrivalIsEstimate: false,
+            departureIsEstimate: false
         )
     }
 }

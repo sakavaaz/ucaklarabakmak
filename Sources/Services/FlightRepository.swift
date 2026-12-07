@@ -34,8 +34,13 @@ final class FlightRepository: ObservableObject {
     var dateRange: ClosedRange<Date> {
         let cal = Calendar.current
         let today = cal.startOfDay(for: Date())
-        let end = cal.date(byAdding: .day, value: 60, to: today) ?? today
+        let horizonDays = Self.hasPaidFlightAPIKey ? 60 : 2
+        let end = cal.date(byAdding: .day, value: horizonDays, to: today) ?? today
         return today...end
+    }
+
+    private static var hasPaidFlightAPIKey: Bool {
+        !(KeychainHelper.loadRapidAPIKey()?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
     }
 
     func persistCriteria() {
@@ -119,7 +124,7 @@ final class FlightRepository: ObservableObject {
             if let urlError = error as? URLError, urlError.code == .cancelled { return }
             if Self.isBenignCancellation(error) { return }
             lastDataUpdate = Date()
-            state = .failed(message: error.localizedDescription)
+            state = .failed(message: Self.friendlyErrorMessage(error))
         }
     }
 
@@ -156,25 +161,24 @@ final class FlightRepository: ObservableObject {
     }
 
     private func loadLeg(origin: String, destination: String, day: Date) async throws -> [Flight] {
-        let iso = dateOnlyFormatter.string(from: day)
-
-        if let key = KeychainHelper.loadRapidAPIKey()?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty {
-            let client = AeroDataBoxClient(apiKey: key)
-            return try await client.fetch(origin: origin, destination: destination, on: iso)
-        }
-
-        let client = AsemanjooClient()
-        return try await client.fetch(origin: origin, destination: destination, on: day)
+        try await FlightLegLoader.fetch(origin: origin, destination: destination, on: day)
     }
 
     private func noDataMessage(origin: String, destination: String) -> String {
-        let hasKey = !(KeychainHelper.loadRapidAPIKey()?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
-        if hasKey {
-            return "\(origin)→\(destination) rotası için bu tarihlerde AeroDataBox veri döndürmedi."
+        if Self.hasPaidFlightAPIKey {
+            return "\(origin)→\(destination) rotası için seçilen tarihlerde uçuş bulunamadı."
         }
-        return """
-        \(origin)→\(destination) için ücretsiz kaynakta (Asemanjoo) bu tarihte uçuş bulunamadı. Program genelde 48 saate kadar görünür; yakın bir tarih deneyin veya Ayarlar’dan AeroDataBox (RapidAPI) anahtarı ekleyin.
-        """
+        return "\(origin)→\(destination) için seçilen tarihte uçuş bulunamadı. Liste genelde bugün ve yarını kapsar; tarihi değiştirmeyi deneyin."
+    }
+
+    private static func friendlyErrorMessage(_ error: Error) -> String {
+        if error is CancellationError || (error as? URLError)?.code == .cancelled {
+            return "Yenileme iptal edildi."
+        }
+        if let err = error as? AsemanjooError {
+            return err.localizedDescription
+        }
+        return "Uçuş listesi alınamadı. İnterneti kontrol edip tekrar deneyin."
     }
 
     private func startOfDay(_ date: Date) -> Date {

@@ -72,7 +72,7 @@ struct FlightLiveActivityWidget: Widget {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(context.state.departureLocal)
                         .font(.title3.bold().monospacedDigit())
-                    Text(context.attributes.originIATA)
+                    Text(context.state.departureLabel)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -80,7 +80,7 @@ struct FlightLiveActivityWidget: Widget {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(context.state.arrivalLocal)
                         .font(.title3.bold().monospacedDigit())
-                    Text(context.attributes.destinationIATA)
+                    Text(context.state.arrivalLabel)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
@@ -110,17 +110,17 @@ struct FlightLiveActivityWidget: Widget {
                     .font(.caption2)
             }
             if let gate = context.gate {
-                Label(gate, systemImage: "door.left.hand.open")
+                Label("Kapı \(gate)", systemImage: "door.left.hand.open")
                     .font(.caption2)
             }
             if let belt = context.baggageBelt {
-                Label(belt, systemImage: "suitcase")
+                Label("Bagaj \(belt)", systemImage: "suitcase")
                     .font(.caption2)
             }
-            if let d = context.delayMinutes, d != 0 {
-                Text("+\(d) dk")
+            if let text = FlightPresentation.delayDisplayText(minutes: context.delayMinutes) {
+                Text(text)
                     .font(.caption2)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle((context.delayMinutes ?? 0) > 0 ? .orange : .secondary)
             }
             if let type = context.aircraftType {
                 Text(type)

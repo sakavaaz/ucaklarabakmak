@@ -50,6 +50,9 @@ jobs:
       - name: Verify flight local time / arrival estimate logic
         run: python3 Scripts/verify_flight_times.py
 
+      - name: Verify Asemanjoo merge board tagging (XQ790 fixture)
+        run: python3 Scripts/verify_asemanjoo_merge.py
+
       - name: Generate Xcode project
         run: xcodegen generate
 

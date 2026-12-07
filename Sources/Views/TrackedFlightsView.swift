@@ -62,6 +62,14 @@ struct TrackedFlightsView: View {
 struct TrackedFlightRowView: View {
     let record: TrackedFlightRecord
 
+    private func trackedDateLabel(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "tr_TR")
+        f.dateStyle = .medium
+        f.timeStyle = .none
+        return f.string(from: date)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
@@ -75,28 +83,36 @@ struct TrackedFlightRowView: View {
             Text("\(record.track.originIATA) → \(record.track.destinationIATA) · \(record.flight.airlineName)")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(record.flight.scheduledDepartureAtOrigin())
-                        .font(.title3.bold().monospacedDigit())
-                    Text(record.flight.originIATA).font(.caption2).foregroundStyle(.secondary)
-                }
-                Image(systemName: "arrow.right").font(.caption)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(record.flight.scheduledArrivalAtDestination())
-                        .font(.title3.bold().monospacedDigit())
-                    if let foot = record.flight.arrivalScheduleFootnote() {
-                        Text(foot).font(.caption2).foregroundStyle(.orange)
-                    }
-                    Text(record.flight.destinationIATA).font(.caption2).foregroundStyle(.secondary)
+            Text(trackedDateLabel(record.track.outboundDate))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            if record.flight.status == "Veri yok" {
+                Text("Veri yok")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                HStack(spacing: 12) {
+                    AirportTimeColumn(
+                        iata: record.flight.originIATA,
+                        time: record.flight.scheduledDepartureAtOrigin(),
+                        footnote: record.flight.departureScheduleFootnote()
+                    )
+                    Image(systemName: "arrow.right").font(.caption)
+                    AirportTimeColumn(
+                        iata: record.flight.destinationIATA,
+                        time: record.flight.scheduledArrivalAtDestination(),
+                        footnote: record.flight.arrivalScheduleFootnote(),
+                        dayBadge: record.flight.arrivalDayOffsetBadge()
+                    )
                 }
             }
-            if let p = FlightPresentation.progressFraction(flight: record.flight) {
+            if record.flight.status != "Veri yok",
+               let p = FlightPresentation.progressFraction(flight: record.flight) {
                 FlightProgressBar(fraction: p)
             }
             HStack {
-                if let d = record.flight.departureDelayMinutes, d != 0 {
-                    Text("Gecikme \(d > 0 ? "+" : "")\(d) dk")
+                if let text = FlightPresentation.delayDisplayText(minutes: record.flight.departureDelayMinutes) {
+                    Text("Gecikme \(text)")
                         .font(.caption)
                         .foregroundStyle(.orange)
                 }

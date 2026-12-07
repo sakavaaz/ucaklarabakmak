@@ -15,19 +15,23 @@ struct AsemanjooClient {
         }
 
         let afterHours = Self.hoursAfter(for: calendarDay)
-        let dayKey = Self.localDayKey(calendarDay, timeZone: originAP.timeZone)
+        let selectedDayKey = Self.pickerCalendarDayKey(calendarDay)
 
-        async let originDep = fetchBoard(iata: origin, kind: "dep", afterHours: afterHours)
-        async let originArr = fetchBoard(iata: origin, kind: "arr", afterHours: afterHours)
-        async let destDep = fetchBoard(iata: destination, kind: "dep", afterHours: afterHours)
-        async let destArr = fetchBoard(iata: destination, kind: "arr", afterHours: afterHours)
+        async let originDepTask = fetchBoard(iata: origin, kind: "dep", afterHours: afterHours)
+        async let destArrTask = fetchBoard(iata: destination, kind: "arr", afterHours: afterHours)
 
-        let rows = try await originDep + originArr + destDep + destArr
+        let originDep = (try? await originDepTask) ?? []
+        let destArr = (try? await destArrTask) ?? []
+
+        let tagged =
+            originDep.map { TaggedBoardRow(row: $0, provenance: .originDep) }
+            + destArr.map { TaggedBoardRow(row: $0, provenance: .destArr) }
+
         return Self.mergeFlights(
-            rows: rows,
+            rows: tagged,
             origin: origin.uppercased(),
             destination: destination.uppercased(),
-            selectedDay: dayKey,
+            selectedDayKey: selectedDayKey,
             originAP: originAP,
             destAP: destAP
         )
@@ -52,17 +56,28 @@ struct AsemanjooClient {
         return decoded.rows
     }
 
+    enum BoardProvenance: String {
+        case originDep
+        case destArr
+    }
+
+    struct TaggedBoardRow {
+        let row: BoardRow
+        let provenance: BoardProvenance
+    }
+
     private struct LegAccumulator {
         var originDep: BoardRow?
         var destArr: BoardRow?
-        var fallback: BoardRow?
     }
 
-    private static func mergeFlights(
-        rows: [BoardRow],
+    // MARK: - Merge (CI fixture tests mirror this logic in Scripts/verify_asemanjoo_merge.py)
+
+    static func mergeFlights(
+        rows: [TaggedBoardRow],
         origin: String,
         destination: String,
-        selectedDay: String,
+        selectedDayKey: String,
         originAP: Airport,
         destAP: Airport
     ) -> [Flight] {
@@ -70,84 +85,147 @@ struct AsemanjooClient {
         let destTZ = destAP.timeZone
         var byKey: [String: LegAccumulator] = [:]
 
-        for row in rows {
+        for tagged in rows {
+            let row = tagged.row
             let pair = (row.orig?.uppercased(), row.dest?.uppercased())
-            guard pair == (origin, destination), let sched = row.schedTs else { continue }
+            guard pair == (origin, destination) else { continue }
 
-            let dayOK = localDayKeyFromISO(sched, timeZone: originTZ) == selectedDay
-                || localDayKeyFromISO(sched, timeZone: destTZ) == selectedDay
-            guard dayOK else { continue }
+            let fn = (row.flightNumber ?? "?").uppercased()
 
-            let fn = row.flightNumber ?? "?"
-            var acc = byKey[fn] ?? LegAccumulator()
-            acc.fallback = acc.fallback ?? row
-            if row.orig?.uppercased() == origin {
+            switch tagged.provenance {
+            case .originDep:
+                guard let sched = row.schedTs else { continue }
+                guard originLocalDayKey(iso: sched, timeZone: originTZ) == selectedDayKey else { continue }
+                let key = legKey(flightNumber: fn, departureISO: sched, originTZ: originTZ)
+                var acc = byKey[key] ?? LegAccumulator()
                 acc.originDep = preferDeparture(existing: acc.originDep, candidate: row)
+                byKey[key] = acc
+            case .destArr:
+                guard row.schedTs != nil else { continue }
+                for key in byKey.keys where key.hasPrefix("\(fn)|") {
+                    var acc = byKey[key]!
+                    acc.destArr = preferArrival(existing: acc.destArr, candidate: row)
+                    byKey[key] = acc
+                }
             }
-            if row.dest?.uppercased() == destination {
-                acc.destArr = preferArrival(existing: acc.destArr, candidate: row)
-            }
-            byKey[fn] = acc
         }
 
-        return byKey.compactMap { fn, acc in
-            guard let depRow = acc.originDep, let depISO = depRow.schedTs else { return nil }
-            let arrRow = acc.destArr
-            let statusRow = depRow
-
-            var arrISO = arrRow?.schedTs
-            var arrivalIsEstimate = false
-            if arrISO == nil, let depDate = parseISO(depISO) {
-                let est = FlightScheduleLogic.estimateArrivalDate(
-                    departure: depDate,
-                    from: originAP,
-                    to: destAP
-                )
-                arrISO = FlightScheduleLogic.formatISO(est)
-                arrivalIsEstimate = true
-            }
-
-            let dep = hm(depISO, tz: originTZ)
-            let arr = hm(arrISO, tz: destTZ)
-            let duration = durationMinutes(depISO: depISO, arrISO: arrISO)
-            let opsRow = depRow
-
-            return Flight(
-                id: "\(fn)-\(origin)-\(destination)-\(depISO)",
-                flightNumber: statusRow.flightNumber ?? fn,
-                airlineName: statusRow.airlineEn ?? statusRow.airlineFa ?? "—",
-                airlineIATA: airlineCode(from: statusRow.flightNumber),
-                originIATA: origin,
-                destinationIATA: destination,
-                departureLocal: dep,
-                arrivalLocal: arr,
-                durationMinutes: duration,
-                departureTerminal: depRow.depTerminal,
-                arrivalTerminal: arrRow?.arrTerminal,
-                gate: depRow.gate,
-                status: statusText(row: statusRow),
-                dataSource: "Asemanjoo",
-                scheduledDepartureISO: depISO,
-                scheduledArrivalISO: arrISO,
-                estimatedDepartureISO: estimateISO(scheduled: depRow.schedTs, operational: depRow.ts),
-                estimatedArrivalISO: arrivalIsEstimate
-                    ? nil
-                    : estimateISO(scheduled: arrRow?.schedTs, operational: arrRow?.ts),
-                departureDelayMinutes: delayMinutes(delaySeconds: depRow.delayS),
-                arrivalDelayMinutes: arrivalIsEstimate ? nil : delayMinutes(delaySeconds: arrRow?.delayS),
-                arrivalGate: arrRow?.gate,
-                baggageBelt: arrRow?.baggageBelt,
-                aircraftType: opsRow.aircraftType,
-                aircraftRegistration: opsRow.reg,
-                callsign: opsRow.callsign,
-                statusDetail: statusRow.statusTextEn?.nilIfBlank ?? statusRow.statusText?.nilIfBlank,
-                flightStage: statusRow.flightStage,
-                delayStatus: statusRow.delayStatus,
-                codeshareNumbers: nil,
-                arrivalIsEstimate: arrivalIsEstimate
+        return byKey.compactMap { key, acc in
+            buildFlight(
+                key: key,
+                acc: acc,
+                origin: origin,
+                destination: destination,
+                originAP: originAP,
+                destAP: destAP,
+                originTZ: originTZ,
+                destTZ: destTZ
             )
         }
         .sorted { $0.departureLocal < $1.departureLocal }
+    }
+
+    private static func buildFlight(
+        key: String,
+        acc: LegAccumulator,
+        origin: String,
+        destination: String,
+        originAP: Airport,
+        destAP: Airport,
+        originTZ: TimeZone,
+        destTZ: TimeZone
+    ) -> Flight? {
+        let fn = key.split(separator: "|", maxSplits: 1).first.map(String.init) ?? key
+        let depRow = acc.originDep
+        let arrRow = acc.destArr
+        guard depRow != nil || arrRow != nil else { return nil }
+
+        var depISO = depRow?.schedTs
+        var departureIsEstimate = false
+        if depISO == nil, let arrISO = arrRow?.schedTs, let arrDate = parseISO(arrISO) {
+            depISO = FlightScheduleLogic.formatISO(
+                FlightScheduleLogic.estimateDepartureDate(arrival: arrDate, from: originAP, to: destAP)
+            )
+            departureIsEstimate = true
+        }
+        guard let depISO else { return nil }
+
+        var arrISO = arrRow?.schedTs
+        var arrivalIsEstimate = false
+        if arrISO == nil, let depDate = parseISO(depISO) {
+            arrISO = FlightScheduleLogic.formatISO(
+                FlightScheduleLogic.estimateArrivalDate(departure: depDate, from: originAP, to: destAP)
+            )
+            arrivalIsEstimate = true
+        } else if depISO == arrISO, arrRow == nil {
+            if let depDate = parseISO(depISO) {
+                arrISO = FlightScheduleLogic.formatISO(
+                    FlightScheduleLogic.estimateArrivalDate(departure: depDate, from: originAP, to: destAP)
+                )
+                arrivalIsEstimate = true
+            }
+        }
+        guard let arrISO else { return nil }
+
+        let dep = hm(depISO, tz: originTZ)
+        let arr = hm(arrISO, tz: destTZ)
+        if dep == arr, !arrivalIsEstimate, !departureIsEstimate { return nil }
+
+        let statusRow = depRow ?? arrRow!
+        let duration = durationMinutes(depISO: depISO, arrISO: arrISO)
+
+        return Flight(
+            id: "\(fn)-\(origin)-\(destination)-\(depISO)",
+            flightNumber: statusRow.flightNumber ?? fn,
+            airlineName: statusRow.airlineEn ?? statusRow.airlineFa ?? "—",
+            airlineIATA: airlineCode(from: statusRow.flightNumber),
+            originIATA: origin,
+            destinationIATA: destination,
+            departureLocal: dep,
+            arrivalLocal: arr,
+            durationMinutes: duration,
+            departureTerminal: depRow?.depTerminal,
+            arrivalTerminal: arrRow?.arrTerminal,
+            gate: depRow?.gate,
+            status: statusText(row: statusRow),
+            dataSource: "Ücretsiz FIDS",
+            scheduledDepartureISO: depISO,
+            scheduledArrivalISO: arrISO,
+            estimatedDepartureISO: departureIsEstimate
+                ? nil
+                : estimateISO(scheduled: depRow?.schedTs, operational: depRow?.ts),
+            estimatedArrivalISO: arrivalIsEstimate
+                ? nil
+                : estimateISO(scheduled: arrRow?.schedTs, operational: arrRow?.ts),
+            departureDelayMinutes: departureIsEstimate ? nil : delayMinutes(delaySeconds: depRow?.delayS),
+            arrivalDelayMinutes: arrivalIsEstimate ? nil : delayMinutes(delaySeconds: arrRow?.delayS),
+            arrivalGate: arrRow?.gate,
+            baggageBelt: arrRow?.baggageBelt,
+            aircraftType: depRow?.aircraftType ?? arrRow?.aircraftType,
+            aircraftRegistration: depRow?.reg ?? arrRow?.reg,
+            callsign: depRow?.callsign ?? arrRow?.callsign,
+            statusDetail: statusRow.statusTextEn?.nilIfBlank ?? statusRow.statusText?.nilIfBlank,
+            flightStage: statusRow.flightStage,
+            delayStatus: statusRow.delayStatus,
+            codeshareNumbers: nil,
+            arrivalIsEstimate: arrivalIsEstimate,
+            departureIsEstimate: departureIsEstimate
+        )
+    }
+
+    static func pickerCalendarDayKey(_ date: Date) -> String {
+        let cal = Calendar.current
+        let c = cal.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+    }
+
+    static func originLocalDayKey(iso: String, timeZone: TimeZone) -> String {
+        guard let date = parseISO(iso) else { return "" }
+        return localDayKey(date, timeZone: timeZone)
+    }
+
+    static func legKey(flightNumber: String, departureISO: String, originTZ: TimeZone) -> String {
+        "\(flightNumber.uppercased())|\(originLocalDayKey(iso: departureISO, timeZone: originTZ))"
     }
 
     private static func estimateISO(scheduled: String?, operational: String?) -> String? {
@@ -240,11 +318,6 @@ struct AsemanjooClient {
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
-    private static func localDayKeyFromISO(_ iso: String, timeZone: TimeZone) -> String {
-        guard let date = parseISO(iso) else { return "" }
-        return localDayKey(date, timeZone: timeZone)
-    }
-
     private static func parseISO(_ iso: String) -> Date? {
         FlightPresentation.parseISO(iso)
     }
@@ -264,18 +337,18 @@ enum AsemanjooError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .rateLimited:
-            return "Asemanjoo istek sınırına ulaşıldı; bir dakika sonra yenileyin."
-        case let .httpStatus(code):
-            return "Asemanjoo hatası (HTTP \(code))."
+            return "İstek sınırına ulaşıldı; bir dakika sonra yenileyin."
+        case .httpStatus:
+            return "Uçuş listesi alınamadı."
         }
     }
 }
 
-private struct BoardResponse: Decodable {
+struct BoardResponse: Decodable {
     let rows: [BoardRow]
 }
 
-private struct BoardRow: Decodable {
+struct BoardRow: Decodable {
     let flightNumber: String?
     let airlineEn: String?
     let airlineFa: String?

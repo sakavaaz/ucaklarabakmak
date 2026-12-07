@@ -127,7 +127,9 @@ struct FlightDetailView: View {
                 timeZone: originTZ,
                 scheduledISO: flight.scheduledDepartureISO,
                 estimatedISO: flight.estimatedDepartureISO,
-                delayMinutes: flight.departureDelayMinutes
+                delayMinutes: flight.effectiveDepartureDelayMinutes(),
+                scheduledLabel: flight.departureIsEstimate ? "Tahmini kalkış" : "Planlanan",
+                localCaption: FlightPresentation.airportLocalCaption(iata: flight.originIATA)
             )
             if let progress = FlightPresentation.progressFraction(flight: flight) {
                 FlightProgressBar(fraction: progress)
@@ -152,7 +154,9 @@ struct FlightDetailView: View {
                 scheduledISO: flight.scheduledArrivalISO,
                 estimatedISO: flight.estimatedArrivalISO,
                 delayMinutes: flight.effectiveArrivalDelayMinutes(),
-                footnote: flight.arrivalScheduleFootnote()
+                scheduledLabel: flight.arrivalIsEstimate ? "Tahmini varış" : "Planlanan",
+                localCaption: FlightPresentation.airportLocalCaption(iata: flight.destinationIATA),
+                dayBadge: flight.arrivalDayOffsetBadge()
             )
         }
     }
@@ -174,7 +178,7 @@ struct FlightDetailView: View {
     }
 
     private var liveActivitySection: some View {
-        Section("Canlı Aktivite") {
+        Section("Canlı Etkinlik") {
             if FlightLiveActivityManager.isSupported {
                 Button {
                     FlightLiveActivityManager.startOrUpdate(
@@ -189,7 +193,7 @@ struct FlightDetailView: View {
                     Label("Kilit ekranı / Dynamic Island", systemImage: "platter.filled.bottom.and.arrow.up.iphone")
                 }
                 if liveActivityActive {
-                    Button("Canlı aktivitayı durdur", role: .destructive) {
+                    Button("Canlı Etkinliği durdur", role: .destructive) {
                         FlightLiveActivityManager.end(flightID: flight.id)
                         liveActivityActive = false
                     }
@@ -198,7 +202,7 @@ struct FlightDetailView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } else {
-                Text("Canlı Aktiviteler bu cihazda kapalı (Ayarlar → Uçaklara Bak).")
+                Text("Canlı Etkinlik bu cihazda kapalı (Ayarlar → Uçaklara Bak).")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -303,8 +307,7 @@ struct FlightDetailView: View {
 
     private func reloadDetail() async {
         do {
-            let client = AsemanjooClient()
-            let rows = try await client.fetch(
+            let rows = try await FlightLegLoader.fetch(
                 origin: flight.originIATA,
                 destination: flight.destinationIATA,
                 on: travelDate
@@ -338,31 +341,39 @@ private struct TimelineLeg: View {
     let scheduledISO: String?
     let estimatedISO: String?
     let delayMinutes: Int?
-    var footnote: String?
+    var scheduledLabel: String = "Planlanan"
+    var localCaption: String?
+    var dayBadge: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
                 .font(.subheadline.weight(.semibold))
-            if let footnote {
-                Text(footnote)
-                    .font(.caption)
-                    .foregroundStyle(.orange)
+            if let localCaption {
+                Text(localCaption)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
             }
             if let sched = FlightPresentation.hm(iso: scheduledISO, timeZone: timeZone) {
-                LabeledContent("Planlanan", value: sched)
-                    .font(.body.monospacedDigit())
+                HStack {
+                    LabeledContent(scheduledLabel, value: sched)
+                        .font(.body.monospacedDigit())
+                    if let dayBadge {
+                        Text(dayBadge)
+                            .font(.caption2.bold())
+                            .foregroundStyle(.orange)
+                    }
+                }
             }
             if let est = FlightPresentation.hm(iso: estimatedISO, timeZone: timeZone) {
                 LabeledContent("Güncel", value: est)
                     .font(.body.monospacedDigit())
                     .foregroundStyle(.primary)
             }
-            if let delayMinutes {
-                let sign = delayMinutes > 0 ? "+" : ""
-                Text("Gecikme: \(sign)\(delayMinutes) dk")
+            if let text = FlightPresentation.delayDisplayText(minutes: delayMinutes) {
+                Text("Gecikme: \(text)")
                     .font(.caption)
-                    .foregroundStyle(delayMinutes > 0 ? .orange : .secondary)
+                    .foregroundStyle((delayMinutes ?? 0) > 0 ? .orange : .secondary)
             }
         }
         .padding(.vertical, 2)
