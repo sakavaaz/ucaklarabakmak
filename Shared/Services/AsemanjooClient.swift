@@ -17,8 +17,13 @@ struct AsemanjooClient {
         let afterHours = Self.hoursAfter(for: calendarDay)
         let selectedDayKey = Self.pickerCalendarDayKey(calendarDay)
 
-        async let originDepTask = fetchBoard(iata: origin, kind: "dep", afterHours: afterHours)
-        async let destArrTask = fetchBoard(iata: destination, kind: "arr", afterHours: afterHours)
+        async let originDepTask = fetchBoard(iata: origin, kind: "dep", afterHours: afterHours, calendarDay: calendarDay)
+        async let destArrTask = fetchBoard(
+            iata: destination,
+            kind: "arr",
+            afterHours: afterHours,
+            calendarDay: calendarDay
+        )
 
         let originDep = (try? await originDepTask) ?? []
         let destArr = (try? await destArrTask) ?? []
@@ -37,12 +42,14 @@ struct AsemanjooClient {
         )
     }
 
-    private func fetchBoard(iata: String, kind: String, afterHours: Int) async throws -> [BoardRow] {
+    private func fetchBoard(iata: String, kind: String, afterHours: Int, calendarDay: Date) async throws -> [BoardRow] {
         var components = URLComponents(string: "https://asemanjoo.ir/api/airport/\(iata)/board")!
-        components.queryItems = [
+        var queryItems = [
             URLQueryItem(name: "kind", value: kind),
             URLQueryItem(name: "after", value: String(afterHours)),
+            URLQueryItem(name: "before", value: Self.boardBeforeParameter(for: calendarDay)),
         ]
+        components.queryItems = queryItems
         guard let url = components.url else { throw URLError(.badURL) }
 
         let (data, response) = try await session.data(from: url)
@@ -101,12 +108,27 @@ struct AsemanjooClient {
                 acc.originDep = preferDeparture(existing: acc.originDep, candidate: row)
                 byKey[key] = acc
             case .destArr:
-                guard row.schedTs != nil else { continue }
+                guard let arrSched = row.schedTs, let arrDate = parseISO(arrSched) else { continue }
+                var attachedToDep = false
                 for key in byKey.keys where key.hasPrefix("\(fn)|") {
                     var acc = byKey[key]!
                     acc.destArr = preferArrival(existing: acc.destArr, candidate: row)
                     byKey[key] = acc
+                    attachedToDep = true
                 }
+                if attachedToDep { continue }
+
+                let estDep = FlightScheduleLogic.estimateDepartureDate(
+                    arrival: arrDate,
+                    from: originAP,
+                    to: destAP
+                )
+                guard localDayKey(estDep, timeZone: originTZ) == selectedDayKey else { continue }
+                let depISO = FlightScheduleLogic.formatISO(estDep)
+                let key = legKey(flightNumber: fn, departureISO: depISO, originTZ: originTZ)
+                var acc = byKey[key] ?? LegAccumulator()
+                acc.destArr = preferArrival(existing: acc.destArr, candidate: row)
+                byKey[key] = acc
             }
         }
 
@@ -309,6 +331,15 @@ struct AsemanjooClient {
         }
         let hours = Int(ceil(endOfDay.timeIntervalSince(Date()) / 3600))
         return min(48, max(12, hours))
+    }
+
+    /// `before=0` shifts the 120-row window forward on future search days; today keeps a short past lookback.
+    static func boardBeforeParameter(for selectedDate: Date) -> String {
+        let cal = Calendar.current
+        if cal.isDateInToday(selectedDate) {
+            return "5"
+        }
+        return "0"
     }
 
     static func localDayKey(_ date: Date, timeZone: TimeZone) -> String {
